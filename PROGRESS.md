@@ -22,7 +22,7 @@ Maintained by the main agent only. Status: ⬜ todo · 🔄 awaiting approval ·
 | 5.1 | Floating WhatsApp button | ✅ | |
 | 5.2 | Performance & images | ✅ | |
 | 5.3 | SEO & sharing | ✅ | |
-| 5.4 | Accessibility & final review | 🔄 | |
-| 6.1 | Swap in real content | ⬜ | Done by user with client content |
+| 5.4 | Accessibility & final review | ✅ | |
+| 6.1 | Swap in real content | 🔄 | Done by user with client content |
 | 6.2 | README & deploy | ⬜ | |
 | 7.1 | Google Sheets product source (optional) | ⬜ | |

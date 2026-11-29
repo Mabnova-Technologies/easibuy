@@ -812,7 +812,7 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
   border-radius: var(--radius); box-shadow: var(--shadow-sm);
 }
 .contact-form .form-label { font-weight: 500; color: var(--earth); }
-.contact-form .form-control { border: 2px solid var(--earth); border-radius: var(--radius-sm); }
+.contact-form .form-control { min-height: 44px; border: 2px solid var(--earth); border-radius: var(--radius-sm); }
 .contact-form .form-control:focus { border-color: var(--terracotta); box-shadow: 0 0 0 .2rem rgba(193, 68, 14, .25); }
 .contact-form .btn-brand:disabled { opacity: .7; cursor: not-allowed; }
 .form-status:empty { display: none; }
@@ -833,13 +833,13 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
   right: calc(1rem + env(safe-area-inset-right));
   bottom: calc(1rem + env(safe-area-inset-bottom));
   display: grid; place-items: center; width: 56px; height: 56px;
-  font-size: 1.75rem; line-height: 1; color: #fff; background: #25D366;
+  font-size: 1.75rem; line-height: 1; color: #fff; background: #1A7F3E;
   border-radius: 50%; box-shadow: var(--shadow); text-decoration: none;
 }
-.whatsapp-float:hover, .whatsapp-float:focus-visible { color: #fff; background: #1ebe5a; }
+.whatsapp-float:hover, .whatsapp-float:focus-visible { color: #fff; background: #146a32; }
 .whatsapp-float::after {
   content: ""; position: absolute; inset: 0; border-radius: 50%;
-  border: 2px solid #25D366; opacity: 0; pointer-events: none;
+  border: 2px solid #1A7F3E; opacity: 0; pointer-events: none;
   animation: whatsapp-pulse 2.4s ease-out infinite;
 }
 @keyframes whatsapp-pulse {
@@ -849,3 +849,37 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .whatsapp-float::after { animation: none; } }
 /* keep the footer's last row clear of the floating button */
 .site-footer { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+
+/* 12. Accessibility (Step 5.4) ------------------------------------------- */
+.skip-link {
+  position: fixed; top: .5rem; left: .5rem; z-index: 2000;
+  padding: .75rem 1.25rem; min-height: 44px; display: inline-flex; align-items: center;
+  font-weight: 600; color: var(--cream); background: var(--earth);
+  border-radius: var(--radius-sm); text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus, .skip-link:focus-visible {
+  transform: none; color: var(--cream); outline: 3px solid var(--gold); outline-offset: 2px;
+}
+main:focus { outline: none; }
+
+/* Touch targets: at least 44px for nav, footer, pills and close buttons */
+.site-brand, .footer-brand { display: inline-flex; align-items: center; min-height: 44px; }
+.site-nav .nav-link { display: flex; align-items: center; min-height: 44px; min-width: 44px; }
+.filter-pill { min-height: 44px; }
+.footer-links a, .footer-contact a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: .3rem 0; }
+.footer-contact li > i { margin-top: 0; align-self: center; }
+.footer-contact li > span { display: inline-flex; align-items: center; min-height: 44px; padding: .3rem 0; }
+.product-modal .btn-close { min-width: 44px; min-height: 44px; }
+.contact-card a:not(.btn-brand) { display: inline-block; padding: .6rem 0; }
+
+/* Reduced motion: nothing animates or transitions (hero entrance, pulse, shimmer, parallax) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+  [data-parallax] { transform: none !important; }
+}

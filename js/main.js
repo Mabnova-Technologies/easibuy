@@ -106,9 +106,20 @@ const FOOTER_HTML = `
 function injectLayout() {
   const header = document.getElementById('site-header');
   const footer = document.getElementById('site-footer');
+  injectSkipLink();
   if (header) header.innerHTML = NAVBAR_HTML;
   if (footer) footer.innerHTML = FOOTER_HTML;
   injectWhatsappFloat();
+}
+
+// Skip link (Step 5.4): first focusable element on every page.
+function injectSkipLink() {
+  if (document.querySelector('.skip-link')) return;
+  const a = document.createElement('a');
+  a.className = 'skip-link';
+  a.href = '#main-content';
+  a.textContent = 'Skip to main content';
+  document.body.insertBefore(a, document.body.firstChild);
 }
 
 // Floating WhatsApp button (Step 5.1): one per page; href set by initWhatsappLinks.
