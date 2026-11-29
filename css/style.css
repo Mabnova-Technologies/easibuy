@@ -1,0 +1,279 @@
+/* ==========================================================================
+   Adaeze & Sons Trading: brand styles
+   Sections: 1 Tokens · 2 Base · 3 Buttons · 4 Patterns · 5 Scroll reveal
+   ========================================================================== */
+
+/* 1. Design tokens ------------------------------------------------------- */
+:root {
+  /* Palette */
+  --earth: #2B1810;
+  --terracotta: #C1440E;
+  --terracotta-dark: #9E3509;
+  --gold: #E4A11B;
+  --green: #1F6B3A;
+  --indigo: #1B2A5C;
+  --cream: #FBF4E6;
+  --cream-deep: #F3E6CC;
+  --charcoal: #2E2A27;
+
+  /* Fonts */
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-body: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Spacing scale */
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: 4rem;
+  --space-7: 6rem;
+
+  /* Radius */
+  --radius-sm: .5rem;
+  --radius: 1rem;
+  --radius-lg: 1.75rem;
+  --radius-arch: 999px 999px 1rem 1rem; /* arch-shaped image frames */
+
+  /* Shadows (warm tinted) */
+  --shadow-sm: 0 2px 6px rgba(43, 24, 16, .10);
+  --shadow: 0 8px 24px rgba(43, 24, 16, .14);
+  --shadow-lg: 0 18px 48px rgba(43, 24, 16, .22);
+
+  /* Motion */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --dur: 600ms;
+  --stagger: 80ms;
+
+  /* Bootstrap overrides */
+  --bs-body-font-family: var(--font-body);
+  --bs-body-color: var(--charcoal);
+  --bs-body-bg: var(--cream);
+  --bs-link-color: var(--terracotta);
+  --bs-link-hover-color: var(--terracotta-dark);
+}
+
+/* 2. Base ---------------------------------------------------------------- */
+body {
+  font-family: var(--font-body);
+  color: var(--charcoal);
+  background-color: var(--cream);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6,
+.display-font {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--earth);
+  line-height: 1.2;
+  letter-spacing: -.01em;
+}
+
+h1 { font-size: clamp(2rem, 7vw, 3.5rem); }
+h2 { font-size: clamp(1.6rem, 5vw, 2.5rem); }
+h3 { font-size: clamp(1.25rem, 3.5vw, 1.6rem); }
+
+a {
+  color: var(--terracotta);
+  text-decoration-thickness: 1px;
+  text-underline-offset: .2em;
+  transition: color .2s var(--ease);
+}
+a:hover { color: var(--terracotta-dark); }
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+::selection { background: var(--gold); color: var(--earth); }
+
+/* 3. Buttons ------------------------------------------------------------- */
+.btn-brand {
+  --btn-bg: var(--terracotta);
+  --btn-bg-hover: var(--terracotta-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 48px;
+  padding: .7rem 1.6rem;
+  font-family: var(--font-body);
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: #fff;
+  background: var(--btn-bg);
+  border: 2px solid var(--btn-bg);
+  border-radius: 999px;
+  box-shadow: 0 3px 0 var(--earth), var(--shadow-sm);
+  text-decoration: none;
+  transition: transform .25s var(--ease), box-shadow .25s var(--ease),
+              background-color .25s var(--ease), border-color .25s var(--ease);
+}
+.btn-brand:hover,
+.btn-brand:focus-visible {
+  color: #fff;
+  background: var(--btn-bg-hover);
+  border-color: var(--btn-bg-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--earth), var(--shadow);
+}
+.btn-brand:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--earth);
+}
+
+.btn-brand-outline {
+  --btn-bg: transparent;
+  --btn-bg-hover: var(--earth);
+  color: var(--earth);
+  border-color: var(--earth);
+  box-shadow: none;
+}
+.btn-brand-outline:hover,
+.btn-brand-outline:focus-visible { color: var(--cream); box-shadow: var(--shadow); }
+
+.btn-brand-gold {
+  --btn-bg: var(--gold);
+  --btn-bg-hover: #f0b43a;
+  color: var(--earth);
+}
+.btn-brand-gold:hover,
+.btn-brand-gold:focus-visible { color: var(--earth); }
+
+.btn-whatsapp {
+  --btn-bg: var(--green);
+  --btn-bg-hover: #185530;
+}
+
+/* 4. African pattern utilities ------------------------------------------- */
+/* Kente: woven bands of gold / green / terracotta / indigo / earth, with a
+   fine cross-weave texture on top. Use on blocks, cards' corners, overlays. */
+.pattern-kente {
+  background-color: var(--gold);
+  background-image:
+    /* cross-weave texture */
+    repeating-linear-gradient(0deg,
+      rgba(43, 24, 16, .16) 0 1px, transparent 1px 6px),
+    /* woven vertical bands, repeating every 160px */
+    repeating-linear-gradient(90deg,
+      var(--earth) 0 8px,
+      var(--gold) 8px 28px,
+      var(--green) 28px 56px,
+      var(--gold) 56px 64px,
+      var(--terracotta) 64px 92px,
+      var(--earth) 92px 100px,
+      var(--indigo) 100px 128px,
+      var(--gold) 128px 136px,
+      var(--green) 136px 152px,
+      var(--earth) 152px 160px);
+}
+
+/* Kente divider: slim ribbon with a diamond-stitch edge. Place as
+   <div class="divider-kente" role="presentation"></div> */
+.divider-kente {
+  height: 14px;
+  width: 100%;
+  border: 0;
+  margin: 0;
+  background-color: var(--gold);
+  background-image:
+    /* stitched diamonds along the ribbon centre */
+    linear-gradient(135deg, var(--cream) 25%, transparent 25%),
+    linear-gradient(225deg, var(--cream) 25%, transparent 25%),
+    /* ribbon bands */
+    repeating-linear-gradient(90deg,
+      var(--terracotta) 0 24px,
+      var(--gold) 24px 32px,
+      var(--green) 32px 56px,
+      var(--gold) 56px 64px,
+      var(--indigo) 64px 88px,
+      var(--gold) 88px 96px);
+  background-size: 14px 14px, 14px 14px, 96px 100%;
+  background-position: 0 0, 0 0, 0 0;
+  box-shadow: inset 0 2px 0 var(--earth), inset 0 -2px 0 var(--earth);
+}
+.divider-kente--thick { height: 22px; background-size: 22px 22px, 22px 22px, 144px 100%; }
+
+/* Adire: indigo resist-dye cloth, cream rosette + diamond + dot motif.
+   Inline SVG data-URI tile (no extra request). */
+.pattern-adire {
+  background-color: var(--indigo);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72' fill='none' stroke='%23FBF4E6' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='36' cy='36' r='5' fill='%23FBF4E6' stroke='none'/%3E%3Ccircle cx='36' cy='36' r='11'/%3E%3Ccircle cx='36' cy='36' r='17' stroke-dasharray='2 5'/%3E%3Cpath d='M36 6 42 14 36 22 30 14Z M36 50 42 58 36 66 30 58Z M6 36 14 30 22 36 14 42Z M50 36 58 30 66 36 58 42Z'/%3E%3Cg fill='%23E4A11B' stroke='none'%3E%3Ccircle cx='0' cy='0' r='3'/%3E%3Ccircle cx='72' cy='0' r='3'/%3E%3Ccircle cx='0' cy='72' r='3'/%3E%3Ccircle cx='72' cy='72' r='3'/%3E%3C/g%3E%3Cpath d='M0 18 8 12M64 12 72 18M0 54 8 60M64 60 72 54' opacity='.7'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+/* Ankara: bold wax-print circles via conic/radial gradients. */
+.pattern-ankara {
+  background-color: var(--terracotta);
+  background-image:
+    radial-gradient(circle at 50% 50%,
+      var(--cream) 0 6px, var(--earth) 6px 10px,
+      var(--gold) 10px 16px, var(--green) 16px 22px, transparent 22px),
+    radial-gradient(circle at 0 0, var(--gold) 0 7px, transparent 7px),
+    radial-gradient(circle at 100% 100%, var(--gold) 0 7px, transparent 7px),
+    conic-gradient(from 45deg at 50% 50%,
+      rgba(43, 24, 16, .22) 0 25%, transparent 0 50%,
+      rgba(43, 24, 16, .22) 0 75%, transparent 0);
+  background-size: 64px 64px, 64px 64px, 64px 64px, 32px 32px;
+}
+
+/* Soften any pattern so text can sit on top (add alongside a pattern class). */
+.pattern-subtle { position: relative; isolation: isolate; }
+.pattern-subtle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(251, 244, 230, .88);
+  pointer-events: none;
+}
+.pattern-subtle--dark::after { background: rgba(43, 24, 16, .82); }
+
+/* 5. Scroll reveal ------------------------------------------------------- */
+/* Hidden state applies ONLY when JS is running (html.js). Without JS the
+   content stays visible. Only opacity + transform are animated. */
+html.js .reveal,
+html.js .reveal-left,
+html.js .reveal-scale {
+  opacity: 0;
+  transition:
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+  transition-delay: calc(var(--i, 0) * var(--stagger));
+  will-change: opacity, transform;
+}
+html.js .reveal       { transform: translate3d(0, 28px, 0); }
+html.js .reveal-left  { transform: translate3d(-48px, 0, 0); }
+html.js .reveal-scale { transform: scale(.92); }
+
+html.js .reveal.is-visible,
+html.js .reveal-left.is-visible,
+html.js .reveal-scale.is-visible {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+/* Alternating rows: add .reveal-right for the opposite slide direction */
+html.js .reveal-right { opacity: 0; transform: translate3d(48px, 0, 0);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+  transition-delay: calc(var(--i, 0) * var(--stagger)); }
+html.js .reveal-right.is-visible { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.js .reveal,
+  html.js .reveal-left,
+  html.js .reveal-right,
+  html.js .reveal-scale {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    will-change: auto;
+  }
+  html { scroll-behavior: auto; }
+  .btn-brand { transition: none; }
+}
