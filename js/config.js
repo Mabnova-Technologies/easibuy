@@ -9,5 +9,7 @@ const SITE_CONFIG = {
   email: "hello@example.com",
   city: "Lagos",
   country: "Nigeria",
+  address: "Shop 12, Balogun Market, Lagos Island", // placeholder street address
+  hours: "Mon to Sat, 8am to 6pm", // opening hours shown on the Contact page
   formspreeId: "YOUR_FORMSPREE_ID" // placeholder: form action = https://formspree.io/f/<id>
 };

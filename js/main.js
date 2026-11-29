@@ -220,11 +220,89 @@ function initWhatsappLinks() {
   });
 }
 
+// Contact page (Step 4.2): cards filled from SITE_CONFIG + Formspree form.
+function initContactCards() {
+  const form = document.getElementById('contactForm');
+  if (!form || typeof SITE_CONFIG === 'undefined') return;
+  const c = SITE_CONFIG;
+  const phone = document.getElementById('contactPhone');
+  phone.textContent = c.phoneDisplay;
+  phone.href = `tel:${c.phoneLink}`;
+  document.getElementById('contactCall').href = `tel:${c.phoneLink}`;
+  const email = document.getElementById('contactEmail');
+  email.textContent = c.email;
+  email.href = `mailto:${c.email}`;
+  document.getElementById('contactEmailBtn').href = `mailto:${c.email}`;
+  document.getElementById('contactAddress').textContent = c.address || `${c.city}, ${c.country}`;
+  document.getElementById('contactHours').textContent = c.hours || '';
+  document.getElementById('mapLocation').textContent = `${c.city}, ${c.country}`;
+}
+
+function isFormspreeConfigured() {
+  const id = SITE_CONFIG.formspreeId;
+  return Boolean(id) && id !== 'YOUR_FORMSPREE_ID';
+}
+
+function showFormStatus(type, html) {
+  const box = document.getElementById('formStatus');
+  box.className = `form-status alert alert-${type}`;
+  box.innerHTML = html;
+}
+
+function setFormSending(sending) {
+  const btn = document.getElementById('cfSubmit');
+  btn.disabled = sending;
+  btn.querySelector('.cf-label').textContent = sending ? 'Sending...' : 'Send message';
+}
+
+async function sendContactForm(form) {
+  const res = await fetch(`https://formspree.io/f/${SITE_CONFIG.formspreeId}`, {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    body: new FormData(form)
+  });
+  if (!res.ok) throw new Error(`Formspree responded ${res.status}`);
+}
+
+async function handleContactSubmit(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  form.classList.add('was-validated');
+  if (!form.checkValidity()) {
+    form.querySelector(':invalid').focus();
+    return;
+  }
+  const whatsapp = `<a href="https://wa.me/${SITE_CONFIG.whatsappNumber}" target="_blank" rel="noopener">message us on WhatsApp</a>`;
+  if (!isFormspreeConfigured()) {
+    showFormStatus('warning', `The contact form is not set up yet. Please ${whatsapp} instead.`);
+    return;
+  }
+  setFormSending(true);
+  showFormStatus('info', 'Sending your message...');
+  try {
+    await sendContactForm(form);
+    form.reset();
+    form.classList.remove('was-validated');
+    showFormStatus('success', 'Thank you! Your message has been sent. We will reply soon.');
+  } catch (err) {
+    showFormStatus('danger', `Sorry, something went wrong. Please try again or ${whatsapp}.`);
+  } finally {
+    setFormSending(false);
+  }
+}
+
+function initContactForm() {
+  const form = document.getElementById('contactForm');
+  if (form) form.addEventListener('submit', handleContactSubmit);
+}
+
 function initPage() {
   initNavbar();
   initFooter();
   initHero();
   initWhatsappLinks();
+  initContactCards();
+  initContactForm();
   initReveal();
 }
 

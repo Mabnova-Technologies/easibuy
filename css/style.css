@@ -808,3 +808,34 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
 .about-cta p { max-width: 32rem; margin: 0 auto var(--space-4); }
 @media (min-width: 768px) { .about-story, .about-values, .about-cta { padding: var(--space-7) 0; } }
 .about-story, .about-values { overflow-x: clip; } /* slide-in offsets must not cause sideways scroll */
+
+/* 10. Contact page (Step 4.2) -------------------------------------------- */
+.contact-cards, .contact-form-section { padding: var(--space-6) 0; overflow-x: clip; }
+.contact-card {
+  height: 100%; padding: var(--space-4); text-align: center;
+  background: #fff; border: 2px solid var(--earth); border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+.contact-card h2 { font-size: 1.3rem; margin: var(--space-3) 0 var(--space-2); color: var(--earth); }
+.contact-card p { margin: 0 0 var(--space-3); overflow-wrap: anywhere; }
+.contact-card a:not(.btn-brand) { color: var(--terracotta-dark); }
+.contact-hours { font-size: .9rem; color: var(--charcoal); }
+.contact-form {
+  padding: var(--space-4); background: #fff; border: 2px solid var(--earth);
+  border-radius: var(--radius); box-shadow: var(--shadow-sm);
+}
+.contact-form .form-label { font-weight: 500; color: var(--earth); }
+.contact-form .form-control { border: 2px solid var(--earth); border-radius: var(--radius-sm); }
+.contact-form .form-control:focus { border-color: var(--terracotta); box-shadow: 0 0 0 .2rem rgba(193, 68, 14, .25); }
+.contact-form .btn-brand:disabled { opacity: .7; cursor: not-allowed; }
+.form-status:empty { display: none; }
+.form-status { margin: var(--space-3) 0 0; }
+.map-placeholder {
+  display: grid; place-items: center; min-height: 12rem; margin-top: var(--space-4);
+  border: 2px solid var(--earth); border-radius: var(--radius); box-shadow: var(--shadow-sm);
+}
+.map-placeholder > span {
+  padding: .5rem 1rem; font-weight: 600; color: var(--earth);
+  background: var(--cream); border: 2px solid var(--earth); border-radius: 999px;
+}
+@media (min-width: 768px) { .contact-cards, .contact-form-section { padding: var(--space-7) 0; } }

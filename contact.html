@@ -16,7 +16,92 @@
   <header class="site-header" id="site-header"></header>
 
   <main>
-    <h1>Contact (placeholder)</h1>
+    <section class="hero page-header" aria-labelledby="page-title">
+      <div class="hero-pattern pattern-adire" aria-hidden="true"></div>
+      <div class="container hero-inner text-center">
+        <p class="hero-eyebrow hero-in" style="--i:0"><span class="hero-eyebrow-dot" aria-hidden="true"></span>Get in touch</p>
+        <h1 id="page-title" class="hero-title hero-in" style="--i:1">Contact <span class="hero-title-accent">us</span></h1>
+        <p class="hero-sub hero-in mx-auto" style="--i:2">Questions about a cap, fabric or bag? We reply fast, especially on WhatsApp.</p>
+      </div>
+      <div class="divider-kente" role="presentation"></div>
+    </section>
+
+    <section class="contact-cards" aria-label="Contact details">
+      <div class="container">
+        <div class="row g-4">
+          <div class="col-12 col-sm-6 col-lg-3 reveal" style="--i:0">
+            <article class="contact-card">
+              <span class="value-icon" aria-hidden="true"><i class="bi bi-whatsapp"></i></span>
+              <h2>WhatsApp</h2>
+              <p>Fastest way to order.</p>
+              <a href="#" class="btn-brand btn-whatsapp" data-whatsapp target="_blank" rel="noopener">Chat now</a>
+            </article>
+          </div>
+          <div class="col-12 col-sm-6 col-lg-3 reveal" style="--i:1">
+            <article class="contact-card">
+              <span class="value-icon" aria-hidden="true"><i class="bi bi-telephone-fill"></i></span>
+              <h2>Phone</h2>
+              <p><a id="contactPhone" href="#"></a></p>
+              <a href="#" class="btn-brand btn-brand-outline" id="contactCall">Call us</a>
+            </article>
+          </div>
+          <div class="col-12 col-sm-6 col-lg-3 reveal" style="--i:2">
+            <article class="contact-card">
+              <span class="value-icon" aria-hidden="true"><i class="bi bi-envelope-fill"></i></span>
+              <h2>Email</h2>
+              <p><a id="contactEmail" href="#"></a></p>
+              <a href="#" class="btn-brand btn-brand-outline" id="contactEmailBtn">Send email</a>
+            </article>
+          </div>
+          <div class="col-12 col-sm-6 col-lg-3 reveal" style="--i:3">
+            <article class="contact-card">
+              <span class="value-icon" aria-hidden="true"><i class="bi bi-geo-alt-fill"></i></span>
+              <h2>Visit us</h2>
+              <p id="contactAddress"></p>
+              <p class="contact-hours"><i class="bi bi-clock" aria-hidden="true"></i> <span id="contactHours"></span></p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider-kente" role="presentation"></div>
+
+    <section class="contact-form-section" aria-labelledby="form-title">
+      <div class="container">
+        <div class="row g-5 align-items-start">
+          <div class="col-12 col-lg-6 reveal-left">
+            <p class="section-eyebrow">Send a message</p>
+            <h2 id="form-title" class="section-title">Prefer to write?</h2>
+            <p>Fill in the form and we will reply by email. For quick orders, WhatsApp is faster.</p>
+            <div class="map-placeholder pattern-kente" role="img" aria-label="Decorative map placeholder">
+              <span><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> <span id="mapLocation"></span></span>
+            </div>
+          </div>
+          <div class="col-12 col-lg-6 reveal-right">
+            <form id="contactForm" class="contact-form" novalidate>
+              <div class="mb-3">
+                <label for="cfName" class="form-label">Your name</label>
+                <input type="text" class="form-control" id="cfName" name="name" autocomplete="name" required minlength="2">
+                <div class="invalid-feedback">Please tell us your name.</div>
+              </div>
+              <div class="mb-3">
+                <label for="cfEmail" class="form-label">Your email</label>
+                <input type="email" class="form-control" id="cfEmail" name="email" autocomplete="email" required>
+                <div class="invalid-feedback">Please enter a valid email address.</div>
+              </div>
+              <div class="mb-3">
+                <label for="cfMessage" class="form-label">Message</label>
+                <textarea class="form-control" id="cfMessage" name="message" rows="5" required minlength="10"></textarea>
+                <div class="invalid-feedback">Please write a short message (at least 10 characters).</div>
+              </div>
+              <button type="submit" class="btn-brand w-100" id="cfSubmit"><span class="cf-label">Send message</span></button>
+              <div id="formStatus" class="form-status" role="status" aria-live="polite"></div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer" id="site-footer"></footer>
