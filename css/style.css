@@ -602,3 +602,55 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
   .hero-in { animation: none; }
   .hero-pattern { will-change: auto; }
 }
+
+/* Category cards (Step 2.2) ---------------------------------------------- */
+.categories { padding: var(--space-6) 0 var(--space-5); }
+.shop { padding: var(--space-5) 0 var(--space-6); scroll-margin-top: 5rem; }
+.section-head { margin-bottom: var(--space-5); }
+.section-eyebrow {
+  margin: 0 0 .4rem;
+  font-size: .8rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--terracotta);
+}
+.section-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  color: var(--earth);
+  margin: 0;
+}
+.category-card {
+  display: flex; flex-direction: column; height: 100%;
+  background: #fff; border-radius: var(--radius-lg); overflow: hidden;
+  text-decoration: none; color: var(--charcoal);
+  box-shadow: var(--shadow-sm);
+  transition: transform .3s var(--ease), box-shadow .3s var(--ease);
+}
+.category-card:hover,
+.category-card:focus-visible { transform: translateY(-8px); box-shadow: var(--shadow-lg); color: var(--charcoal); }
+.category-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.category-art {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  height: 150px; border-bottom: 5px solid var(--earth);
+}
+.category-icon {
+  display: grid; place-items: center;
+  width: 76px; height: 76px; border-radius: 50%;
+  background: var(--cream); color: var(--earth); font-size: 2rem;
+  border: 3px solid var(--earth); box-shadow: var(--shadow);
+  transition: transform .3s var(--ease);
+}
+.category-card:hover .category-icon { transform: scale(1.1) rotate(-6deg); }
+.category-body { display: flex; flex-direction: column; gap: .4rem; padding: var(--space-4); flex: 1; }
+.category-name { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; color: var(--earth); }
+.category-desc { font-size: .95rem; flex: 1; }
+.category-link { font-weight: 600; color: var(--terracotta); }
+.category-link .bi { display: inline-block; transition: transform .3s var(--ease); }
+.category-card:hover .category-link .bi { transform: translateX(5px); }
+@media (min-width: 768px) {
+  .categories { padding-top: var(--space-7); }
+  .category-art { height: 180px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .category-card, .category-icon, .category-link .bi { transition: none; }
+  .category-card:hover { transform: none; }
+}

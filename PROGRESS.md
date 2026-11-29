@@ -10,8 +10,8 @@ Maintained by the main agent only. Status: ⬜ todo · 🔄 awaiting approval ·
 | 1.2 | Footer | ✅ | |
 | 1.3 | Share navbar & footer across pages | ✅ | |
 | 2.1 | Hero section | ✅ | |
-| 2.2 | Category cards | 🔄 | |
-| 3.1 | Product data | ⬜ | |
+| 2.2 | Category cards | ✅ | |
+| 3.1 | Product data | 🔄 | |
 | 3.2 | Render product grid | ⬜ | |
 | 3.3 | WhatsApp order button | ⬜ | |
 | 3.4 | Category filter | ⬜ | |
