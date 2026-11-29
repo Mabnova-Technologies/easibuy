@@ -23,6 +23,6 @@ Maintained by the main agent only. Status: ⬜ todo · 🔄 awaiting approval ·
 | 5.2 | Performance & images | ✅ | |
 | 5.3 | SEO & sharing | ✅ | |
 | 5.4 | Accessibility & final review | ✅ | |
-| 6.1 | Swap in real content | 🔄 | Done by user with client content |
-| 6.2 | README & deploy | ⬜ | |
-| 7.1 | Google Sheets product source (optional) | ⬜ | |
+| 6.1 | Swap in real content | ⬜ | Deferred: user will supply real content later |
+| 6.2 | README & deploy | ✅ | |
+| 7.1 | Google Sheets product source (optional) | 🔄 | |
