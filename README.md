@@ -198,3 +198,21 @@ Do these once you know your final web address (for example `https://www.yourshop
 | `data/products.json` | **Your product list** |
 | `images/` | Pictures (product photos go in `images/products/`) |
 | `sitemap.xml`, `robots.txt` | Help Google find the site |
+
+---
+
+## Google Sheets (optional)
+
+You can edit products in a Google Sheet instead of the JSON file.
+
+1. Make a sheet with these headings in row 1, in any order: `id`, `name`, `category`, `price`, `description`, `image`, `inStock`.
+   - `category` must be `caps`, `fabrics` or `luggage`.
+   - `price` can be `15000` or `₦15,000`.
+   - `inStock` is `TRUE` or `FALSE` (`yes`/`1` also work).
+   - `image` can be left blank (the site then looks for `images/products/<product-name>.webp`).
+   - Rows without a name or a valid category/price are ignored.
+2. In Google Sheets: **File > Share > Publish to web**, choose the sheet tab and **Comma-separated values (.csv)**, then **Publish**. Copy the link.
+3. Paste the link into `productsSheetUrl` in `js/config.js`.
+4. Changes in the sheet can take a few minutes to appear on the site.
+
+If the sheet is empty or cannot be reached, the site automatically uses `data/products.json`. To switch the sheet off, set `productsSheetUrl: ''`.

@@ -11,5 +11,8 @@ const SITE_CONFIG = {
   country: "Nigeria",
   address: "Shop 12, Balogun Market, Lagos Island", // placeholder street address
   hours: "Mon to Sat, 8am to 6pm", // opening hours shown on the Contact page
-  formspreeId: "YOUR_FORMSPREE_ID" // placeholder: form action = https://formspree.io/f/<id>
+  formspreeId: "YOUR_FORMSPREE_ID", // placeholder: form action = https://formspree.io/f/<id>
+  // Optional: link to a Google Sheet "published to the web" as CSV (see README).
+  // Leave empty ('') to use data/products.json only. If the sheet fails, the JSON is used.
+  productsSheetUrl: ''
 };
