@@ -62,8 +62,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, h4, h5, h6,
-.display-font {
+h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
   font-weight: 700;
   color: var(--earth);
@@ -220,18 +219,6 @@ a:hover { color: var(--terracotta-dark); }
       rgba(43, 24, 16, .22) 0 75%, transparent 0);
   background-size: 64px 64px, 64px 64px, 64px 64px, 32px 32px;
 }
-
-/* Soften any pattern so text can sit on top (add alongside a pattern class). */
-.pattern-subtle { position: relative; isolation: isolate; }
-.pattern-subtle::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: rgba(251, 244, 230, .88);
-  pointer-events: none;
-}
-.pattern-subtle--dark::after { background: rgba(43, 24, 16, .82); }
 
 /* 5. Scroll reveal ------------------------------------------------------- */
 /* Hidden state applies ONLY when JS is running (html.js). Without JS the

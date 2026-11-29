@@ -262,6 +262,9 @@ function fillProductModal(product) {
   const img = document.createElement('img');
   img.className = 'product-img';
   img.alt = product.name;
+  img.width = 640;
+  img.height = 480;
+  img.decoding = 'async';
   img.addEventListener('error', () => img.replaceWith(createImageFallback(product)), { once: true });
   img.src = product.image;
   media.append(img);
