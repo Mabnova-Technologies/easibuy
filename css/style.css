@@ -839,3 +839,26 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
   background: var(--cream); border: 2px solid var(--earth); border-radius: 999px;
 }
 @media (min-width: 768px) { .contact-cards, .contact-form-section { padding: var(--space-7) 0; } }
+
+/* === Floating WhatsApp button (Step 5.1) ================================== */
+.whatsapp-float {
+  position: fixed; z-index: 1030;
+  right: calc(1rem + env(safe-area-inset-right));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  display: grid; place-items: center; width: 56px; height: 56px;
+  font-size: 1.75rem; line-height: 1; color: #fff; background: #25D366;
+  border-radius: 50%; box-shadow: var(--shadow); text-decoration: none;
+}
+.whatsapp-float:hover, .whatsapp-float:focus-visible { color: #fff; background: #1ebe5a; }
+.whatsapp-float::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  border: 2px solid #25D366; opacity: 0; pointer-events: none;
+  animation: whatsapp-pulse 2.4s ease-out infinite;
+}
+@keyframes whatsapp-pulse {
+  0% { opacity: .6; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.6); }
+}
+@media (prefers-reduced-motion: reduce) { .whatsapp-float::after { animation: none; } }
+/* keep the footer's last row clear of the floating button */
+.site-footer { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }

@@ -108,6 +108,21 @@ function injectLayout() {
   const footer = document.getElementById('site-footer');
   if (header) header.innerHTML = NAVBAR_HTML;
   if (footer) footer.innerHTML = FOOTER_HTML;
+  injectWhatsappFloat();
+}
+
+// Floating WhatsApp button (Step 5.1): one per page; href set by initWhatsappLinks.
+function injectWhatsappFloat() {
+  if (document.querySelector('.whatsapp-float')) return;
+  const a = document.createElement('a');
+  a.className = 'whatsapp-float';
+  a.setAttribute('data-whatsapp', '');
+  a.href = '#';
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.setAttribute('aria-label', 'Chat with us on WhatsApp');
+  a.innerHTML = '<i class="bi bi-whatsapp" aria-hidden="true"></i>';
+  document.body.appendChild(a);
 }
 
 // Navbar: contact values from SITE_CONFIG, active link, scroll state.
