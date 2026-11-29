@@ -412,3 +412,78 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
   .site-nav, .site-nav .nav-link, .site-nav .nav-link::after,
   .toggler-bars, .toggler-bars::before, .toggler-bars::after { transition: none; }
 }
+
+/* 7. Footer (Step 1.2) --------------------------------------------------- */
+.site-footer {
+  margin-top: var(--space-6);
+  color: var(--cream);
+  background-color: var(--earth);
+}
+.footer-body {
+  position: relative;
+  padding-top: var(--space-5);
+  padding-bottom: var(--space-4);
+}
+
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  text-decoration: none;
+}
+.footer-brand-name {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--cream);
+}
+.footer-blurb { margin: var(--space-3) 0; max-width: 34ch; color: rgba(251, 244, 230, .8); }
+
+.footer-heading {
+  margin-bottom: var(--space-3);
+  font-family: var(--font-body);
+  font-size: .8rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.site-footer a { color: var(--cream); text-decoration: none; }
+.site-footer a:hover,
+.site-footer a:focus-visible { color: var(--gold); text-decoration: underline; }
+.footer-links li { margin-bottom: .35rem; }
+.footer-links a, .footer-contact a { display: inline-block; padding: .3rem 0; }
+.footer-contact li { display: flex; gap: .6rem; margin-bottom: .35rem; overflow-wrap: anywhere; }
+.footer-contact li > i { color: var(--gold); margin-top: .55rem; }
+.footer-contact li > span { padding: .3rem 0; }
+
+.footer-social a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  font-size: 1.15rem;
+  color: var(--gold);
+  border: 2px solid var(--gold);
+  border-radius: 999px 999px 10px 10px; /* tiny arch, matches brand mark */
+  transition: background-color .25s var(--ease), color .25s var(--ease), transform .25s var(--ease);
+}
+.footer-social a:hover,
+.footer-social a:focus-visible {
+  color: var(--earth);
+  background: var(--gold);
+  text-decoration: none;
+  transform: translateY(-3px);
+}
+
+.footer-copy {
+  margin: var(--space-5) 0 0;
+  padding-top: var(--space-3);
+  font-size: .85rem;
+  text-align: center;
+  color: rgba(251, 244, 230, .7);
+  border-top: 1px solid rgba(251, 244, 230, .18);
+}
+@media (prefers-reduced-motion: reduce) {
+  .footer-social a { transition: none; }
+}

@@ -84,7 +84,27 @@ function initNavbarActiveOnly() {
   });
 }
 
+// Footer: all contact values come from SITE_CONFIG (js/config.js).
+function initFooter() {
+  const footer = document.querySelector('.site-footer');
+  if (!footer || typeof SITE_CONFIG === 'undefined') return;
+  const c = SITE_CONFIG;
+
+  footer.querySelectorAll('[data-site]').forEach((el) => {
+    const value = c[el.dataset.site];
+    if (value) el.textContent = value;
+  });
+  footer.querySelector('#footerPhone').href = `tel:${c.phoneLink}`;
+  footer.querySelector('#footerEmail').href = `mailto:${c.email}`;
+  const msg = `Hello ${c.businessName}, I'd like to place an order.`;
+  footer.querySelector('#footerWhatsapp').href =
+    `https://wa.me/${c.whatsappNumber}?text=${encodeURIComponent(msg)}`;
+  footer.querySelector('#footerLocation').textContent = `${c.city}, ${c.country}`;
+  footer.querySelector('#footerYear').textContent = new Date().getFullYear();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initNavbar();
+  initFooter();
   initReveal();
 });
