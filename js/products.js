@@ -7,6 +7,9 @@ const CATEGORY_LABELS = { caps: 'Caps', fabrics: 'Fabrics', luggage: 'Luggage' }
 const SKELETON_COUNT = 8;
 
 let allProducts = [];
+const VALID_CATEGORIES = ['all', ...Object.keys(CATEGORY_LABELS)];
+// Single shared filter state. Step 3.5 search sets state.query then calls applyFilters().
+const state = { category: 'all', query: '' };
 const priceFormatter = new Intl.NumberFormat('en-NG');
 
 function formatPrice(amount) {
@@ -116,6 +119,59 @@ function renderProducts(list) {
   if (typeof initReveal === 'function') initReveal(grid);
 }
 
+function renderEmpty() {
+  const grid = getGrid();
+  if (!grid) return;
+  const box = document.createElement('div');
+  box.className = 'product-message';
+  box.innerHTML = '<i class="bi bi-search" aria-hidden="true"></i>' +
+    '<h3>No products found</h3><p>Try another category.</p>';
+  grid.replaceChildren(box);
+}
+
+// Filters allProducts by state.category and state.query, then re-renders the grid.
+function applyFilters() {
+  const query = state.query.trim().toLowerCase();
+  const list = allProducts.filter((product) => {
+    if (state.category !== 'all' && product.category !== state.category) return false;
+    if (!query) return true;
+    return `${product.name} ${product.description}`.toLowerCase().includes(query);
+  });
+  if (list.length) renderProducts(list);
+  else renderEmpty();
+}
+
+function getFilterPills() {
+  return document.querySelectorAll('#product-filters .filter-pill');
+}
+
+function syncPills() {
+  getFilterPills().forEach((pill) => {
+    const active = pill.dataset.category === state.category;
+    pill.classList.toggle('is-active', active);
+    pill.setAttribute('aria-pressed', String(active));
+  });
+}
+
+function setCategory(category) {
+  state.category = category;
+  syncPills();
+  const url = new URL(window.location.href);
+  if (category === 'all') url.searchParams.delete('category');
+  else url.searchParams.set('category', category);
+  history.replaceState(null, '', url);
+  applyFilters();
+}
+
+function initFilters() {
+  const param = new URLSearchParams(window.location.search).get('category');
+  if (param && VALID_CATEGORIES.includes(param.toLowerCase())) state.category = param.toLowerCase();
+  syncPills();
+  getFilterPills().forEach((pill) => {
+    pill.addEventListener('click', () => setCategory(pill.dataset.category));
+  });
+}
+
 function renderSkeleton() {
   const grid = getGrid();
   if (!grid) return;
@@ -161,11 +217,14 @@ async function loadProducts() {
     const data = await response.json();
     if (!Array.isArray(data)) throw new Error('Invalid product data');
     allProducts = data;
-    renderProducts(allProducts);
+    applyFilters();
   } catch (error) {
     console.error('Could not load products:', error);
     renderError();
   }
 }
 
-if (getGrid()) loadProducts();
+if (getGrid()) {
+  initFilters();
+  loadProducts();
+}

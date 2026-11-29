@@ -701,6 +701,21 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
 .product-skeleton:hover { transform: none; box-shadow: none; }
 @keyframes skeleton-shimmer { to { background-position: -200% 0; } }
 
+.filter-pills {
+  display: flex; gap: .5rem; margin: 0 calc(var(--space-3, 1rem) * -1) var(--space-4, 1.5rem);
+  padding: .25rem var(--space-3, 1rem) .5rem; overflow-x: auto; scrollbar-width: none;
+}
+.filter-pills::-webkit-scrollbar { display: none; }
+.filter-pill {
+  flex: 0 0 auto; padding: .5rem 1.25rem; font: 600 .9rem var(--font-body); color: var(--earth);
+  background: #fff; border: 2px solid var(--earth); border-radius: 999px; cursor: pointer;
+  transition: background-color .2s var(--ease), color .2s var(--ease), transform .2s var(--ease);
+}
+.filter-pill:hover { background: var(--cream-deep); }
+.filter-pill:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.filter-pill[aria-pressed="true"] { background: var(--terracotta); border-color: var(--terracotta); color: #fff; }
+@media (min-width: 768px) { .filter-pills { justify-content: center; margin-left: 0; margin-right: 0; } }
+
 .product-message {
   max-width: 28rem; margin: 0 auto; padding: var(--space-5) var(--space-4); text-align: center;
   background: #fff; border: 2px dashed var(--earth); border-radius: var(--radius);
