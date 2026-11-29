@@ -13,8 +13,8 @@ Maintained by the main agent only. Status: ⬜ todo · 🔄 awaiting approval ·
 | 2.2 | Category cards | ✅ | |
 | 3.1 | Product data | ✅ | |
 | 3.2 | Render product grid | ✅ | |
-| 3.3 | WhatsApp order button | 🔄 | |
-| 3.4 | Category filter | ⬜ | |
+| 3.3 | WhatsApp order button | ✅ | |
+| 3.4 | Category filter | 🔄 | |
 | 3.5 | Search | ⬜ | |
 | 3.6 | Product details modal | ⬜ | |
 | 4.1 | About page | ⬜ | |

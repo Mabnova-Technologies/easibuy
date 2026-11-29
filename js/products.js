@@ -13,6 +13,13 @@ function formatPrice(amount) {
   return `₦${priceFormatter.format(amount)}`;
 }
 
+// Builds the WhatsApp order link for a product (number from SITE_CONFIG).
+// Global so the product modal (Step 3.6) can reuse it.
+function buildWhatsAppLink(product) {
+  const message = `Hello, I'm interested in "${product.name}" (${formatPrice(product.price)}). Is it available?`;
+  return `https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(message)}`;
+}
+
 function getGrid() {
   return document.getElementById('product-grid');
 }
@@ -80,7 +87,15 @@ function createCard(product) {
   price.className = 'product-price';
   price.textContent = formatPrice(product.price);
 
-  body.append(name, desc, price);
+  const order = document.createElement('a');
+  order.className = 'btn-brand btn-whatsapp product-order';
+  order.href = buildWhatsAppLink(product);
+  order.target = '_blank';
+  order.rel = 'noopener';
+  order.innerHTML = '<i class="bi bi-whatsapp" aria-hidden="true"></i> Order on WhatsApp';
+  order.setAttribute('aria-label', `Order ${product.name} on WhatsApp`);
+
+  body.append(name, desc, price, order);
   card.append(media, body);
   col.append(card);
   return col;
