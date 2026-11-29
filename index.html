@@ -85,6 +85,13 @@
     <section class="shop" id="shop" aria-labelledby="shop-title">
       <div class="container">
         <h2 id="shop-title" class="section-title text-center">Our Collection</h2>
+        <form class="product-search" role="search" id="product-search-form" novalidate>
+          <label for="product-search" class="visually-hidden">Search products</label>
+          <i class="bi bi-search product-search-icon" aria-hidden="true"></i>
+          <input type="search" id="product-search" class="product-search-input" placeholder="Search caps, fabrics, luggage..." autocomplete="off" enterkeyhint="search">
+          <button type="button" id="product-search-clear" class="product-search-clear" aria-label="Clear search" hidden><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </form>
+        <p id="product-search-status" class="visually-hidden" role="status" aria-live="polite"></p>
         <div id="product-filters" class="filter-pills" role="group" aria-label="Filter products by category">
           <button type="button" class="filter-pill is-active" data-category="all" aria-pressed="true">All</button>
           <button type="button" class="filter-pill" data-category="caps" aria-pressed="false">Caps</button>

@@ -701,6 +701,24 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
 .product-skeleton:hover { transform: none; box-shadow: none; }
 @keyframes skeleton-shimmer { to { background-position: -200% 0; } }
 
+.product-search { position: relative; max-width: 28rem; margin: var(--space-3) auto var(--space-3); }
+.product-search-icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--terracotta); pointer-events: none; }
+.product-search-input {
+  width: 100%; min-height: 48px; padding: .6rem 3rem .6rem 2.6rem; font: 500 1rem var(--font-body); color: var(--earth);
+  background: #fff; border: 2px solid var(--earth); border-radius: 999px; -webkit-appearance: none; appearance: none;
+}
+.product-search-input::-webkit-search-cancel-button { display: none; }
+.product-search-input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-color: var(--terracotta); }
+.product-search-clear {
+  position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); width: 40px; height: 40px;
+  display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%;
+  background: transparent; color: var(--earth); cursor: pointer;
+}
+.product-search-clear[hidden] { display: none; }
+.product-search-clear:hover { background: var(--cream-deep); }
+.product-search-clear:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+.product-message .btn-brand { margin-top: var(--space-2); }
+
 .filter-pills {
   display: flex; gap: .5rem; margin: 0 calc(var(--space-3, 1rem) * -1) var(--space-4, 1.5rem);
   padding: .25rem var(--space-3, 1rem) .5rem; overflow-x: auto; scrollbar-width: none;

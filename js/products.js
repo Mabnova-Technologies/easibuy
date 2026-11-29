@@ -122,10 +122,28 @@ function renderProducts(list) {
 function renderEmpty() {
   const grid = getGrid();
   if (!grid) return;
+  const query = state.query.trim();
   const box = document.createElement('div');
   box.className = 'product-message';
-  box.innerHTML = '<i class="bi bi-search" aria-hidden="true"></i>' +
-    '<h3>No products found</h3><p>Try another category.</p>';
+  const icon = document.createElement('i');
+  icon.className = 'bi bi-search';
+  icon.setAttribute('aria-hidden', 'true');
+  const title = document.createElement('h3');
+  title.textContent = 'No results';
+  const text = document.createElement('p');
+  text.textContent = query
+    ? `We could not find anything for "${query}". Try another word or ask us directly.`
+    : 'Nothing in this category yet. Ask us directly.';
+  const ask = document.createElement('a');
+  ask.className = 'btn-brand btn-whatsapp';
+  const message = query
+    ? `Hello, I'm looking for "${query}". Do you have it?`
+    : 'Hello, I\'m looking for a product. Can you help?';
+  ask.href = `https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(message)}`;
+  ask.target = '_blank';
+  ask.rel = 'noopener';
+  ask.innerHTML = '<i class="bi bi-whatsapp" aria-hidden="true"></i> Ask us on WhatsApp';
+  box.append(icon, title, text, ask);
   grid.replaceChildren(box);
 }
 
@@ -139,6 +157,8 @@ function applyFilters() {
   });
   if (list.length) renderProducts(list);
   else renderEmpty();
+  const status = document.getElementById('product-search-status');
+  if (status) status.textContent = list.length ? `${list.length} product${list.length === 1 ? '' : 's'} shown` : 'No results';
 }
 
 function getFilterPills() {
@@ -170,6 +190,33 @@ function initFilters() {
   getFilterPills().forEach((pill) => {
     pill.addEventListener('click', () => setCategory(pill.dataset.category));
   });
+}
+
+const SEARCH_DEBOUNCE_MS = 200;
+
+function initSearch() {
+  const input = document.getElementById('product-search');
+  const clear = document.getElementById('product-search-clear');
+  const form = document.getElementById('product-search-form');
+  if (!input || !clear) return;
+  let timer;
+  const run = () => {
+    state.query = input.value;
+    clear.hidden = input.value === '';
+    applyFilters();
+  };
+  input.addEventListener('input', () => {
+    clear.hidden = input.value === '';
+    clearTimeout(timer);
+    timer = setTimeout(run, SEARCH_DEBOUNCE_MS);
+  });
+  clear.addEventListener('click', () => {
+    clearTimeout(timer);
+    input.value = '';
+    run();
+    input.focus();
+  });
+  if (form) form.addEventListener('submit', (event) => { event.preventDefault(); clearTimeout(timer); run(); });
 }
 
 function renderSkeleton() {
@@ -226,5 +273,6 @@ async function loadProducts() {
 
 if (getGrid()) {
   initFilters();
+  initSearch();
   loadProducts();
 }
