@@ -183,9 +183,38 @@ function initFooter() {
   footer.querySelector('#footerYear').textContent = new Date().getFullYear();
 }
 
+// Hero: WhatsApp CTA from SITE_CONFIG + gentle rAF-throttled parallax.
+function initHero() {
+  const hero = document.getElementById('hero');
+  if (!hero) return;
+
+  const cta = document.getElementById('heroWhatsapp');
+  if (cta && typeof SITE_CONFIG !== 'undefined') {
+    const msg = `Hello ${SITE_CONFIG.businessName}, I'd like to place an order.`;
+    cta.href = `https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(msg)}`;
+  }
+
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const layers = hero.querySelectorAll('[data-parallax]');
+  let ticking = false;
+
+  function update() {
+    ticking = false;
+    const y = window.scrollY;
+    if (y > hero.offsetHeight) return; // hero off-screen: skip work
+    layers.forEach((el) => {
+      el.style.transform = `translate3d(0, ${y * Number(el.dataset.parallax)}px, 0)`;
+    });
+  }
+  window.addEventListener('scroll', () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+}
+
 function initPage() {
   initNavbar();
   initFooter();
+  initHero();
   initReveal();
 }
 

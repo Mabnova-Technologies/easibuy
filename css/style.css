@@ -487,3 +487,118 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .footer-social a { transition: none; }
 }
+
+
+/* 8. Hero (Step 2.1) ----------------------------------------------------- */
+.hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: var(--space-5) 0 var(--space-6);
+  color: var(--cream);
+  background: linear-gradient(155deg, var(--earth) 0%, #5a2410 45%, var(--terracotta) 100%);
+}
+.hero-pattern {
+  position: absolute;
+  inset: -40px 0;
+  z-index: -1;
+  opacity: .12;
+  will-change: transform;
+}
+.hero .divider-kente { position: absolute; left: 0; right: 0; bottom: 0; }
+.hero-inner { position: relative; }
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  margin-bottom: var(--space-3);
+  font-size: .8rem;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.hero-eyebrow-dot {
+  width: .7rem; height: .7rem;
+  background: var(--gold);
+  transform: rotate(45deg);
+}
+.hero-title {
+  margin-bottom: var(--space-3);
+  font-size: clamp(2.1rem, 8.5vw, 4rem);
+  color: var(--cream);
+}
+.hero-title-accent { color: var(--gold); font-style: italic; }
+.hero-sub {
+  max-width: 34rem;
+  margin-bottom: var(--space-4);
+  font-size: 1.05rem;
+  color: rgba(251, 244, 230, .92);
+}
+.hero-actions { display: flex; flex-direction: column; gap: .8rem; }
+.hero-actions .btn-brand { width: 100%; }
+.hero .btn-brand { box-shadow: 0 3px 0 rgba(0, 0, 0, .45), var(--shadow-sm); }
+
+/* Arch-framed image placeholder: pure CSS art, no image file */
+.hero-art {
+  position: relative;
+  width: min(100%, 300px);
+  aspect-ratio: 4 / 5;
+  margin: var(--space-3) auto 0;
+}
+.hero-arch {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px 999px 1.25rem 1.25rem;
+  box-shadow: var(--shadow-lg);
+}
+.hero-arch-inner {
+  position: absolute;
+  inset: 14px;
+  border-radius: 999px 999px .8rem .8rem;
+  border: 4px solid var(--cream);
+}
+.hero-badge {
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  transform: translateX(-50%);
+  padding: .45rem 1rem;
+  font-size: .75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--earth);
+  background: var(--cream);
+  border: 2px solid var(--earth);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Entrance: CSS keyframes, opacity + transform only, first content ~450ms */
+@keyframes hero-rise {
+  from { opacity: 0; transform: translate3d(0, 22px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes hero-pop {
+  from { opacity: 0; transform: scale(.94); }
+  to   { opacity: 1; transform: none; }
+}
+.hero-in {
+  animation: hero-rise 450ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+.hero-in--scale { animation-name: hero-pop; }
+
+@media (min-width: 576px) {
+  .hero-actions { flex-direction: row; flex-wrap: wrap; }
+  .hero-actions .btn-brand { width: auto; }
+}
+@media (min-width: 992px) {
+  .hero { padding: var(--space-7) 0 calc(var(--space-7) + 1rem); }
+  .hero-art { width: 100%; max-width: 380px; margin: 0 0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-in { animation: none; }
+  .hero-pattern { will-change: auto; }
+}

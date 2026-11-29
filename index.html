@@ -16,22 +16,31 @@
   <header class="site-header" id="site-header"></header>
 
   <main>
-    <h1>Home (placeholder)</h1>
-    <!-- TEMP (Step 0.2 test block): remove in Step 2.1 -->
-    <section class="container py-5" id="temp-step-0-2">
-      <div class="divider-kente reveal mb-4" role="presentation"></div>
-      <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3 reveal" style="--i:0"><div class="pattern-kente rounded-3" style="height:120px"></div></div>
-        <div class="col-6 col-md-3 reveal" style="--i:1"><div class="pattern-adire rounded-3" style="height:120px"></div></div>
-        <div class="col-6 col-md-3 reveal" style="--i:2"><div class="pattern-ankara rounded-3" style="height:120px"></div></div>
-        <div class="col-6 col-md-3 reveal-scale" style="--i:3"><div class="pattern-kente rounded-3" style="height:120px"></div></div>
+    <section class="hero" id="hero" aria-labelledby="hero-title">
+      <div class="hero-pattern pattern-adire" data-parallax="0.15" aria-hidden="true"></div>
+      <div class="container hero-inner">
+        <div class="row align-items-center g-4 g-lg-5">
+          <div class="col-lg-7 hero-copy">
+            <p class="hero-eyebrow hero-in" style="--i:0"><span class="hero-eyebrow-dot" aria-hidden="true"></span>E kaabo! Welcome</p>
+            <h1 id="hero-title" class="hero-title hero-in" style="--i:1">Wear your heritage with <span class="hero-title-accent">pride</span></h1>
+            <p class="hero-sub hero-in" style="--i:2">Handsome caps, rich fabrics and sturdy luggage, chosen with care in Lagos. Browse the collection and order in two taps on WhatsApp.</p>
+            <div class="hero-actions hero-in" style="--i:3">
+              <a href="#shop" class="btn-brand btn-brand-gold"><i class="bi bi-bag-heart" aria-hidden="true"></i> Shop now</a>
+              <a href="#" id="heroWhatsapp" class="btn-brand btn-whatsapp" target="_blank" rel="noopener"><i class="bi bi-whatsapp" aria-hidden="true"></i> Order on WhatsApp</a>
+            </div>
+          </div>
+          <div class="col-lg-5 hero-art-col">
+            <div class="hero-art hero-in hero-in--scale" style="--i:2" role="img" aria-label="Decorative arch framing a woven kente pattern">
+              <div class="hero-arch pattern-kente"></div>
+              <div class="hero-arch-inner pattern-ankara"></div>
+              <span class="hero-badge" aria-hidden="true"><i class="bi bi-stars"></i> Caps &middot; Fabrics &middot; Luggage</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <p class="reveal-left">Slides in from the left.</p>
-      <a href="#" class="btn-brand reveal">Brand button</a>
-      <div style="height:80vh"></div>
-      <h2 class="reveal">Fades up on scroll</h2>
-      <div class="divider-kente divider-kente--thick reveal" role="presentation"></div>
+      <div class="divider-kente" role="presentation"></div>
     </section>
+    <div id="shop"></div>
   </main>
 
   <footer class="site-footer" id="site-footer"></footer>
