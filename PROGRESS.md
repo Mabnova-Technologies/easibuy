@@ -8,8 +8,8 @@ Maintained by the main agent only. Status: ⬜ todo · 🔄 awaiting approval ·
 | 0.2 | Config & brand variables | ✅ | |
 | 1.1 | Navbar | ✅ | |
 | 1.2 | Footer | ✅ | |
-| 1.3 | Share navbar & footer across pages | 🔄 | |
-| 2.1 | Hero section | ⬜ | |
+| 1.3 | Share navbar & footer across pages | ✅ | |
+| 2.1 | Hero section | 🔄 | |
 | 2.2 | Category cards | ⬜ | |
 | 3.1 | Product data | ⬜ | |
 | 3.2 | Render product grid | ⬜ | |
