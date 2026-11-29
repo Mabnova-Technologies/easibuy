@@ -30,6 +30,61 @@ function initReveal(root = document) {
   });
 }
 
+// Navbar: contact values from SITE_CONFIG, active link, scroll state.
+function initNavbar() {
+  const nav = document.querySelector('.site-nav');
+  if (!nav) return;
+
+  // WhatsApp CTA + brand text come from config (js/config.js).
+  const cta = document.getElementById('navWhatsapp');
+  if (cta && typeof SITE_CONFIG !== 'undefined') {
+    const msg = `Hello ${SITE_CONFIG.businessName}, I'd like to place an order.`;
+    cta.href = `https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(msg)}`;
+    nav.querySelectorAll('[data-site]').forEach((el) => {
+      const value = SITE_CONFIG[el.dataset.site];
+      if (value) el.textContent = value;
+    });
+  }
+
+  // Active link: by page file name (Shop is active when the #shop hash is present).
+  const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+  const key = page === 'about.html' ? 'about'
+    : page === 'contact.html' ? 'contact'
+    : location.hash === '#shop' ? 'shop' : 'home';
+  nav.querySelectorAll('.nav-link').forEach((link) => {
+    const on = link.dataset.nav === key;
+    link.classList.toggle('active', on);
+    if (on) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+
+  // Solid + shadow after a little scrolling (single passive listener).
+  const onScroll = () => nav.classList.toggle('is-scrolled', window.scrollY > 24);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('hashchange', initNavbarActiveOnly);
+  onScroll();
+
+  // Close the mobile menu after choosing a link.
+  const menu = document.getElementById('mainNav');
+  nav.querySelectorAll('.nav-link').forEach((link) => {
+    link.addEventListener('click', () => {
+      if (menu.classList.contains('show') && window.bootstrap) {
+        bootstrap.Collapse.getOrCreateInstance(menu).hide();
+      }
+    });
+  });
+}
+
+function initNavbarActiveOnly() {
+  const nav = document.querySelector('.site-nav');
+  if (!nav || !/index\.html$|\/$/.test(location.pathname)) return;
+  const key = location.hash === '#shop' ? 'shop' : 'home';
+  nav.querySelectorAll('.nav-link').forEach((link) => {
+    link.classList.toggle('active', link.dataset.nav === key);
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  initNavbar();
   initReveal();
 });
