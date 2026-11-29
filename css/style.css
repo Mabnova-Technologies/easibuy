@@ -786,3 +786,25 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .product-modal.fade .modal-dialog { transition: none; }
 }
+
+/* 9. About page (Step 4.1) ----------------------------------------------- */
+.page-header { padding: var(--space-6) 0 calc(var(--space-6) + 1rem); }
+.page-header .hero-pattern { opacity: .14; }
+.about-story, .about-values { padding: var(--space-6) 0; }
+.about-art { margin: 0 auto var(--space-4); }
+.value-card {
+  height: 100%; padding: var(--space-4); text-align: center;
+  background: #fff; border: 2px solid var(--earth); border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+.value-card h3 { font-size: 1.3rem; margin: var(--space-3) 0 var(--space-2); color: var(--earth); }
+.value-card p { margin: 0; }
+.value-icon {
+  display: inline-grid; place-items: center; width: 4rem; height: 4rem;
+  font-size: 1.8rem; color: var(--earth); background: var(--gold);
+  border: 2px solid var(--earth); border-radius: 999px 999px .6rem .6rem;
+}
+.about-cta { padding: var(--space-6) 0; background: var(--cream-deep); }
+.about-cta p { max-width: 32rem; margin: 0 auto var(--space-4); }
+@media (min-width: 768px) { .about-story, .about-values, .about-cta { padding: var(--space-7) 0; } }
+.about-story, .about-values { overflow-x: clip; } /* slide-in offsets must not cause sideways scroll */

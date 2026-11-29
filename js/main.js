@@ -211,10 +211,20 @@ function initHero() {
   }, { passive: true });
 }
 
+// Any link with [data-whatsapp] (e.g. the About CTA band) gets the order link.
+function initWhatsappLinks() {
+  if (typeof SITE_CONFIG === 'undefined') return;
+  const msg = `Hello ${SITE_CONFIG.businessName}, I'd like to place an order.`;
+  document.querySelectorAll('[data-whatsapp]').forEach((el) => {
+    el.href = `https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(msg)}`;
+  });
+}
+
 function initPage() {
   initNavbar();
   initFooter();
   initHero();
+  initWhatsappLinks();
   initReveal();
 }
 
