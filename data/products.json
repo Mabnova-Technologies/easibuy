@@ -1,1 +1,110 @@
-[]
+[
+  {
+    "id": 1,
+    "name": "Fila Cap – Classic Red",
+    "category": "caps",
+    "price": 6500,
+    "description": "Traditional Yoruba Fila cap in soft, structured fabric. Folds neatly and sits comfortably for weddings and owambe.",
+    "image": "images/products/fila-cap-classic-red.webp",
+    "inStock": true
+  },
+  {
+    "id": 2,
+    "name": "Zanna Cap – Embroidered Gold",
+    "category": "caps",
+    "price": 8000,
+    "description": "Hand-finished Zanna cap with gold thread embroidery. A refined choice for native attire and special occasions.",
+    "image": "images/products/zanna-cap-embroidered-gold.webp",
+    "inStock": true
+  },
+  {
+    "id": 3,
+    "name": "Abeti Aja Cap – Aso-oke",
+    "category": "caps",
+    "price": 12000,
+    "description": "Abeti Aja (dog-ear) cap made from woven Aso-oke. Distinctive Yoruba style, stiff and durable.",
+    "image": "images/products/abeti-aja-cap-aso-oke.webp",
+    "inStock": false
+  },
+  {
+    "id": 4,
+    "name": "Hausa Kufi Cap – Plain White",
+    "category": "caps",
+    "price": 4500,
+    "description": "Lightweight cotton kufi cap with clean stitching. Simple, breathable and suitable for daily wear and prayers.",
+    "image": "images/products/hausa-kufi-cap-plain-white.webp",
+    "inStock": true
+  },
+  {
+    "id": 5,
+    "name": "Aso-oke Fabric – Wine & Gold",
+    "category": "fabrics",
+    "price": 45000,
+    "description": "Hand-woven Aso-oke set in rich wine and gold. Ideal for wedding outfits, gele and matching accessories.",
+    "image": "images/products/aso-oke-wine-gold.webp",
+    "inStock": true
+  },
+  {
+    "id": 6,
+    "name": "Ankara Fabric – Blue Floral (6 yards)",
+    "category": "fabrics",
+    "price": 15000,
+    "description": "Vibrant 100% cotton Ankara wax print in blue floral pattern. Six yards, enough for a full dress or two-piece.",
+    "image": "images/products/ankara-blue-floral.webp",
+    "inStock": true
+  },
+  {
+    "id": 7,
+    "name": "Adire Fabric – Indigo Hand-dyed",
+    "category": "fabrics",
+    "price": 18000,
+    "description": "Authentic Adire tie-and-dye cloth from Abeokuta, hand-dyed in deep indigo. Sold per 5 yards.",
+    "image": "images/products/adire-indigo-hand-dyed.webp",
+    "inStock": true
+  },
+  {
+    "id": 8,
+    "name": "Kampala Fabric – Green Tie-Dye",
+    "category": "fabrics",
+    "price": 14000,
+    "description": "Soft Kampala cloth with a bold green tie-dye finish. Great for kaftans, agbada and casual wear.",
+    "image": "images/products/kampala-green-tie-dye.webp",
+    "inStock": false
+  },
+  {
+    "id": 9,
+    "name": "Travel Bag – Large Waterproof",
+    "category": "luggage",
+    "price": 22000,
+    "description": "Roomy waterproof travel bag with reinforced handles and a sturdy zip. Built for long trips and airport runs.",
+    "image": "images/products/travel-bag-large-waterproof.webp",
+    "inStock": true
+  },
+  {
+    "id": 10,
+    "name": "Duffel Bag – Black Canvas",
+    "category": "luggage",
+    "price": 16500,
+    "description": "Durable black canvas duffel with shoulder strap and side pockets. Handy for weekend trips and the gym.",
+    "image": "images/products/duffel-bag-black-canvas.webp",
+    "inStock": true
+  },
+  {
+    "id": 11,
+    "name": "Trolley Suitcase Set – 3 Piece",
+    "category": "luggage",
+    "price": 85000,
+    "description": "Three-piece hard-shell trolley set (20, 24 and 28 inch) with spinner wheels and combination locks.",
+    "image": "images/products/trolley-suitcase-set-3-piece.webp",
+    "inStock": true
+  },
+  {
+    "id": 12,
+    "name": "Ghana-Must-Go Bag – Striped (Large)",
+    "category": "luggage",
+    "price": 5000,
+    "description": "The classic striped checked bag, large size. Tough, lightweight and perfect for moving or bulk shopping.",
+    "image": "images/products/ghana-must-go-striped-large.webp",
+    "inStock": true
+  }
+]
