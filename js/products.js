@@ -61,6 +61,9 @@ function createCard(product) {
 
   const media = document.createElement('div');
   media.className = 'product-media';
+  media.setAttribute('role', 'button');
+  media.tabIndex = 0;
+  media.setAttribute('aria-label', `View details for ${product.name}`);
   media.append(createImage(product));
 
   const tag = document.createElement('span');
@@ -219,6 +222,109 @@ function initSearch() {
   if (form) form.addEventListener('submit', (event) => { event.preventDefault(); clearTimeout(timer); run(); });
 }
 
+// Product details modal (Step 3.6) ------------------------------------------
+let productModal = null;
+
+function getProductModal() {
+  const el = document.getElementById('product-modal');
+  if (!el || typeof bootstrap === 'undefined') return null; // Bootstrap JS not loaded: skip gracefully
+  if (!productModal) productModal = new bootstrap.Modal(el);
+  return productModal;
+}
+
+function buildEmailLink(product) {
+  const subject = `Enquiry: ${product.name}`;
+  const body = `Hello,\n\nI'm interested in "${product.name}" (${formatPrice(product.price)}). Is it available?\n\nThank you.`;
+  return `mailto:${SITE_CONFIG.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+function createOrderButton(href, iconClass, label, extraClass, external) {
+  const a = document.createElement('a');
+  a.className = `btn-brand ${extraClass}`;
+  a.href = href;
+  if (external) { a.target = '_blank'; a.rel = 'noopener'; }
+  const icon = document.createElement('i');
+  icon.className = `bi ${iconClass}`;
+  icon.setAttribute('aria-hidden', 'true');
+  a.append(icon, document.createTextNode(` ${label}`));
+  return a;
+}
+
+// Fills the modal title and body for one product using textContent / DOM methods only.
+function fillProductModal(product) {
+  const title = document.getElementById('product-modal-title');
+  const body = document.getElementById('product-modal-body');
+  if (!title || !body) return;
+  title.textContent = product.name;
+
+  const media = document.createElement('div');
+  media.className = 'product-modal-media';
+  const img = document.createElement('img');
+  img.className = 'product-img';
+  img.alt = product.name;
+  img.addEventListener('error', () => img.replaceWith(createImageFallback(product)), { once: true });
+  img.src = product.image;
+  media.append(img);
+
+  const info = document.createElement('div');
+  info.className = 'product-modal-info';
+
+  const meta = document.createElement('div');
+  meta.className = 'product-modal-meta';
+  const tag = document.createElement('span');
+  tag.className = 'product-modal-tag';
+  tag.textContent = CATEGORY_LABELS[product.category] || product.category;
+  const stock = document.createElement('span');
+  stock.className = `product-modal-stock ${product.inStock ? 'is-in' : 'is-out'}`;
+  stock.textContent = product.inStock ? 'In stock' : 'Out of stock';
+  meta.append(tag, stock);
+
+  const price = document.createElement('p');
+  price.className = 'product-price product-modal-price';
+  price.textContent = formatPrice(product.price);
+
+  const desc = document.createElement('p');
+  desc.className = 'product-modal-desc';
+  desc.textContent = product.description;
+
+  const actions = document.createElement('div');
+  actions.className = 'product-modal-actions';
+  actions.append(
+    createOrderButton(buildWhatsAppLink(product), 'bi-whatsapp', 'Order on WhatsApp', 'btn-whatsapp', true),
+    createOrderButton(`tel:${SITE_CONFIG.phoneLink}`, 'bi-telephone', 'Call us', 'btn-brand-gold', false),
+    createOrderButton(buildEmailLink(product), 'bi-envelope', 'Email us', 'btn-brand-outline', false)
+  );
+
+  info.append(meta, price, desc, actions);
+  body.replaceChildren(media, info);
+}
+
+function openProductModal(id) {
+  const product = allProducts.find((p) => String(p.id) === String(id));
+  if (!product) return;
+  fillProductModal(product);
+  const modal = getProductModal();
+  if (modal) modal.show();
+}
+
+function initProductModal() {
+  const grid = getGrid();
+  if (!grid) return;
+  grid.addEventListener('click', (event) => {
+    if (event.target.closest('.product-order')) return; // WhatsApp link opens directly
+    const card = event.target.closest('.product-card[data-id]');
+    if (card) openProductModal(card.dataset.id);
+  });
+  grid.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const trigger = event.target.closest('.product-media[role="button"]');
+    if (!trigger) return;
+    event.preventDefault();
+    const card = trigger.closest('.product-card[data-id]');
+    if (card) openProductModal(card.dataset.id);
+  });
+}
+
 function renderSkeleton() {
   const grid = getGrid();
   if (!grid) return;
@@ -274,5 +380,6 @@ async function loadProducts() {
 if (getGrid()) {
   initFilters();
   initSearch();
+  initProductModal();
   loadProducts();
 }

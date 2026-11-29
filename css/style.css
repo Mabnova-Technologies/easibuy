@@ -751,3 +751,38 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
   .product-card:hover .product-img { transform: none; }
   .skeleton-block, .skeleton-line { animation: none; }
 }
+
+/* 8. Product details modal (Step 3.6) ------------------------------------ */
+.product-card { cursor: pointer; }
+.product-card .product-order { cursor: pointer; }
+.product-media[role="button"]:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+.product-modal .modal-content {
+  background: var(--cream); border: 2px solid var(--earth); border-radius: var(--radius);
+  box-shadow: var(--shadow-lg); overflow: hidden;
+}
+.product-modal .modal-header { border-bottom: 4px solid var(--earth); background: var(--cream-deep); }
+.product-modal .modal-title { font-family: var(--font-display); font-size: 1.25rem; color: var(--earth); }
+.product-modal .btn-close:focus-visible { box-shadow: 0 0 0 3px var(--gold); }
+.product-modal-media {
+  aspect-ratio: 4 / 3; overflow: hidden; border: 2px solid var(--earth);
+  border-radius: var(--radius-sm); background: var(--cream-deep);
+}
+.product-modal-info { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
+.product-modal-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.product-modal-tag, .product-modal-stock {
+  padding: .15rem .7rem; font-size: .75rem; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; border: 1.5px solid var(--earth); border-radius: 999px;
+}
+.product-modal-tag { background: var(--gold); color: var(--earth); }
+.product-modal-stock.is-in { background: var(--green); color: #fff; }
+.product-modal-stock.is-out { background: var(--earth); color: var(--cream); }
+.product-modal-price { margin: 0; font-size: 1.6rem; }
+.product-modal-desc { margin: 0; }
+.product-modal-actions { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+@media (min-width: 768px) {
+  .product-modal .modal-body { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+  .product-modal-info { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-modal.fade .modal-dialog { transition: none; }
+}
