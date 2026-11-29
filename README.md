@@ -216,3 +216,7 @@ You can edit products in a Google Sheet instead of the JSON file.
 4. Changes in the sheet can take a few minutes to appear on the site.
 
 If the sheet is empty or cannot be reached, the site automatically uses `data/products.json`. To switch the sheet off, set `productsSheetUrl: ''`.
+
+## Licence
+
+Proprietary, all rights reserved. See [LICENSE](LICENSE). Built for a client; not open source.
