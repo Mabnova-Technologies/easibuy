@@ -4,7 +4,7 @@
 // and buildWhatsAppLink (the grid code below only runs when #product-grid exists).
 
 const PRODUCTS_URL = 'data/products.json';
-const PATTERN_BY_CATEGORY = { caps: 'pattern-kente', fabrics: 'pattern-adire', readymade: 'pattern-ankara', luggage: 'pattern-ankara' };
+const PATTERN_BY_CATEGORY = { caps: 'pattern-kente', fabrics: 'pattern-adire', readymade: 'pattern-ankara pattern-ankara--indigo', luggage: 'pattern-ankara' };
 // Key order here is the filter-pill order on index.html.
 const CATEGORY_LABELS = { caps: 'Caps', fabrics: 'Fabrics', readymade: 'Readymade', luggage: 'Luggage' };
 const SKELETON_COUNT = 8;

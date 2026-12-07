@@ -219,6 +219,8 @@ a:hover { color: var(--terracotta-dark); }
       rgba(43, 24, 16, .22) 0 75%, transparent 0);
   background-size: 64px 64px, 64px 64px, 64px 64px, 32px 32px;
 }
+/* Indigo-ground Ankara: Readymade, so it doesn't match Luggage's terracotta Ankara */
+.pattern-ankara--indigo { background-color: var(--indigo); }
 
 /* 5. Scroll reveal ------------------------------------------------------- */
 /* Hidden state applies ONLY when JS is running (html.js). Without JS the
@@ -390,10 +392,14 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
   .site-nav .nav-link { padding: .8rem 0; font-size: 1.05rem; }
   .site-nav .nav-link::after { left: 0; right: auto; width: 2rem; bottom: .55rem; }
   .nav-cta { width: 100%; }
+  /* Cap the brand so a long tagline wraps under the name instead of
+     pushing the menu button onto its own row */
+  .site-brand { max-width: calc(100% - 48px - .75rem); }
+  .brand-text { min-width: 0; white-space: normal; } /* .navbar-brand sets nowrap */
 }
 @media (max-width: 380px) {
   .brand-name { font-size: .95rem; }
-  .brand-tagline { font-size: .6rem; }
+  .brand-tagline { font-size: .6rem; letter-spacing: .06em; }
 }
 @media (prefers-reduced-motion: reduce) {
   .site-nav, .site-nav .nav-link, .site-nav .nav-link::after,
@@ -577,6 +583,10 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
 }
 .hero-in--scale { animation-name: hero-pop; }
 
+/* Keep the four-category badge inside the arch on the narrowest phones */
+@media (max-width: 380px) {
+  .hero-badge { padding: .4rem .8rem; font-size: .7rem; }
+}
 @media (min-width: 576px) {
   .hero-actions { flex-direction: row; flex-wrap: wrap; }
   .hero-actions .btn-brand { width: auto; }

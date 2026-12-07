@@ -36,7 +36,7 @@ Open **`js/config.js`**. This is the only file you edit for contact details. The
 | Setting | What to put | Example |
 |---|---|---|
 | `businessName` | Shop name | `"Adaeze & Sons Trading"` |
-| `tagline` | Short line under the name | `"Caps, Fabrics & Luggage"` |
+| `tagline` | Short line under the name | `"Caps, Fabrics, Readymade & Luggage"` |
 | `whatsappNumber` | Number in international format: country code, no `+`, no spaces, no leading 0 | `"2348012345678"` |
 | `phoneDisplay` | How the number looks on screen | `"+234 801 234 5678"` |
 | `phoneLink` | Number used when someone taps to call (with `+`, no spaces) | `"+2348012345678"` |

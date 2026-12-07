@@ -38,7 +38,7 @@ const NAVBAR_HTML = `
       <span class="brand-mark" aria-hidden="true"><i class="bi bi-diamond-fill"></i></span>
       <span class="brand-text">
         <span class="brand-name" data-site="businessName">Adaeze &amp; Sons Trading</span>
-        <span class="brand-tagline" data-site="tagline">Caps, Fabrics &amp; Luggage</span>
+        <span class="brand-tagline" data-site="tagline">Caps, Fabrics, Readymade &amp; Luggage</span>
       </span>
     </a>
     <button class="navbar-toggler site-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
