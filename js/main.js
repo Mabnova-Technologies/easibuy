@@ -78,7 +78,7 @@ const FOOTER_HTML = `
         <li><a href="#" aria-label="TikTok"><i class="bi bi-tiktok" aria-hidden="true"></i></a></li>
       </ul>
     </div>
-    <div class="col-6 col-lg-3 offset-lg-1">
+    <div class="col-12 col-sm-6 col-lg-3 offset-lg-1">
       <h2 class="footer-heading">Quick links</h2>
       <ul class="footer-links list-unstyled mb-0">
         <li><a href="index.html">Home</a></li>
@@ -87,7 +87,7 @@ const FOOTER_HTML = `
         <li><a href="contact.html">Contact</a></li>
       </ul>
     </div>
-    <div class="col-6 col-lg-4">
+    <div class="col-12 col-sm-6 col-lg-4">
       <h2 class="footer-heading">Contact us</h2>
       <ul class="footer-contact list-unstyled mb-0">
         <li><i class="bi bi-telephone-fill" aria-hidden="true"></i> <a id="footerPhone" href="#" data-site="phoneDisplay"></a></li>

@@ -98,7 +98,8 @@ function createCard(product) {
   order.href = buildWhatsAppLink(product);
   order.target = '_blank';
   order.rel = 'noopener';
-  order.innerHTML = '<i class="bi bi-whatsapp" aria-hidden="true"></i> Order on WhatsApp';
+  // " on WhatsApp" is hidden on small phones so the label fits a half-width card.
+  order.innerHTML = '<i class="bi bi-whatsapp" aria-hidden="true"></i> <span>Order<span class="product-order-extra"> on WhatsApp</span></span>';
   order.setAttribute('aria-label', `Order ${product.name} on WhatsApp`);
 
   body.append(name, desc, price, order);
