@@ -69,6 +69,22 @@ const DRIVE_IMAGE_URL_PREFIX = 'https://lh3.googleusercontent.com/d/';
 
 const PRODUCT_LIMITS = { name: 120, description: 1000, image: 500, maxPrice: 100000000 };
 
+// Orders (Step 8.5). Customers log a request from cart.html (public logOrder);
+// the admin marks it Completed or Cancelled.
+const ORDER_STATUSES = ['Requested', 'Completed', 'Cancelled'];
+const ORDER_LIMITS = {
+  maxQuantity: 99,              // same as MAX_QUANTITY in js/cart.js
+  maxAdjustedQuantity: 999,     // admin may record a bigger final deal
+  maxTotal: 10000000000         // ₦10 billion: anything above is a typo
+};
+const ORDER_RATE_LIMIT_PER_MINUTE = 30;     // all customers together (Apps Script cannot see IPs)
+const ORDER_DEDUPE_SECONDS = 60;            // same browser + product + quantity = one request
+const ORDER_CLIENT_REF_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+const ORDER_LIST_DEFAULT_LIMIT = 200;
+const ORDER_LIST_MAX_LIMIT = 500;
+const STATS_PERIODS = { '7d': 7, '30d': 30, all: null };   // days
+const BEST_SELLERS_LIMIT = 10;
+
 const CATALOG_CACHE_KEY = 'catalog_v1';
 const CATALOG_CACHE_SECONDS = 300;          // ~5 minutes
 const CACHE_MAX_VALUE_LENGTH = 90000;       // CacheService values must stay under 100 KB
@@ -99,7 +115,12 @@ const ACTIONS = {
   deleteProduct: { access: 'admin', write: true, handler: actionDeleteProduct_ },
   setStock: { access: 'admin', write: true, handler: actionSetStock_ },
   // Saves to Drive only (the Sheet changes when the product is saved).
-  uploadImage: { access: 'admin', handler: actionUploadImage_ }
+  uploadImage: { access: 'admin', handler: actionUploadImage_ },
+  // Orders (Step 8.5). They never change the catalog, so no `write: true`.
+  logOrder: { access: 'public', handler: actionLogOrder_ },
+  listOrders: { access: 'admin', handler: actionListOrders_ },
+  setOrderStatus: { access: 'admin', handler: actionSetOrderStatus_ },
+  getStats: { access: 'admin', handler: actionGetStats_ }
 };
 
 // ===== 3. Web app entry points and router ===================================
@@ -430,9 +451,42 @@ function validateProduct_(input) {
  * the lock, never by a row number from the browser.
  */
 function cleanProductId_(value) {
+  return cleanId_(value, 'Product id');
+}
+
+/** Order id (from listOrders): same rules as product ids. */
+function cleanOrderId_(value) {
+  return cleanId_(value, 'Order id');
+}
+
+function cleanId_(value, field) {
   if (typeof value === 'number' && Number.isInteger(value) && value > 0) return String(value);
   if (typeof value === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(value.trim())) return value.trim();
-  throw new ApiError('Product id is missing or not valid.', 'BAD_REQUEST');
+  throw new ApiError(field + ' is missing or not valid.', 'BAD_REQUEST');
+}
+
+/** Whole number from min to max (a number, or digits as text). */
+function cleanInt_(value, field, min, max) {
+  const raw = typeof value === 'string' ? value.trim() : value;
+  const n = typeof raw === 'number' || (typeof raw === 'string' && /^\d{1,12}$/.test(raw)) ? Number(raw) : NaN;
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new ApiError(field + ' must be a whole number from ' + min + ' to ' + max + '.', 'BAD_REQUEST');
+  }
+  return n;
+}
+
+/** Order total in Naira: a number from 0 to ORDER_LIMITS.maxTotal, kept to kobo. */
+function cleanTotal_(value) {
+  const raw = typeof value === 'string' ? value.trim() : value;
+  const n = (typeof raw === 'number' || (typeof raw === 'string' && raw !== '')) ? Number(raw) : NaN;
+  if (!isFinite(n) || n < 0 || n > ORDER_LIMITS.maxTotal) {
+    throw new ApiError('Total must be a number in Naira, 0 or more.', 'BAD_REQUEST');
+  }
+  return roundMoney_(n);
+}
+
+function roundMoney_(n) {
+  return Math.round(n * 100) / 100;
 }
 
 // ===== 8. Public actions ====================================================
@@ -501,6 +555,103 @@ function readPublicSettings_() {
     }
   });
   return settings;
+}
+
+// ----- Order requests (Step 8.5) -----
+
+/**
+ * { productId, quantity, clientRef } -> { id, duplicate }
+ * Sent by cart.html (sendBeacon) when a customer taps "Order on WhatsApp".
+ * Name and price always come from the Products tab: any name, price or total
+ * sent by the browser is ignored.
+ * Abuse limits (this is the only public write): POST only; at most
+ * ORDER_RATE_LIMIT_PER_MINUTE requests a minute for all customers together
+ * (Apps Script cannot see IP addresses, so there is no per-person limit);
+ * the same clientRef + product + quantity within ORDER_DEDUPE_SECONDS is
+ * logged once (repeated taps).
+ */
+function actionLogOrder_(data, ctx) {
+  if (ctx.method !== 'POST') {
+    throw new ApiError('This action must be sent as a POST request.', 'BAD_REQUEST');
+  }
+  const productId = cleanProductId_(data.productId);
+  const quantity = cleanInt_(data.quantity, 'Quantity', 1, ORDER_LIMITS.maxQuantity);
+  const clientRef = typeof data.clientRef === 'string' ? data.clientRef.trim() : '';
+  if (!ORDER_CLIENT_REF_PATTERN.test(clientRef)) {
+    throw new ApiError('Request reference is missing or not valid.', 'BAD_REQUEST');
+  }
+
+  const cache = CacheService.getScriptCache();
+  const rateKey = 'order_rate_' + Math.floor(Date.now() / 60000);
+  const dedupeKey = 'order_dd_' + sha256Hex_([clientRef, idKey_(productId), quantity].join('|'));
+
+  // Cheap checks first, so a flood never reaches the Sheet or the lock.
+  const earlier = cache.get(dedupeKey);
+  if (earlier) return { id: earlier, duplicate: true };
+  if (readCount_(cache, rateKey) >= ORDER_RATE_LIMIT_PER_MINUTE) throw ordersBusy_();
+
+  const product = findOrderableProduct_(productId);
+  const total = roundMoney_(product.price * quantity);
+
+  return withLock_(function () {
+    // Checked again inside the lock, where requests run one at a time.
+    const again = cache.get(dedupeKey);
+    if (again) return { id: again, duplicate: true };
+    const count = readCount_(cache, rateKey);
+    if (count >= ORDER_RATE_LIMIT_PER_MINUTE) throw ordersBusy_();
+
+    const sheet = getSheet_(SHEETS.orders);
+    const columns = getColumnMap_(sheet, HEADERS.Orders);
+    const now = new Date();
+    const id = newOrderId_(now);
+    writeCells_(sheet, sheet.getLastRow() + 1, columns, {
+      id: id,
+      createdAt: now,
+      productId: product.id,
+      productName: safeCell_(product.name),
+      quantity: quantity,
+      unitPrice: product.price,
+      total: total,
+      status: 'Requested',
+      updatedAt: now
+    });
+    cache.put(rateKey, String(count + 1), 120);
+    cache.put(dedupeKey, id, ORDER_DEDUPE_SECONDS);
+    return { id: id, duplicate: false };
+  });
+}
+
+/** The product as the public site shows it: it must exist, be visible and have a name and price. */
+function findOrderableProduct_(productId) {
+  const key = idKey_(productId);
+  const matches = readSheetObjects_(SHEETS.products).filter(function (row) {
+    return idKey_(row.id) === key;
+  });
+  const notAvailable = new ApiError('This product is not available.', 'NOT_FOUND');
+  if (matches.length !== 1) throw notAvailable;
+  const row = matches[0];
+  const name = cellText_(row.name);
+  const price = Number(row.price);
+  if (!name || CATEGORIES.indexOf(cellText_(row.category).toLowerCase()) === -1) throw notAvailable;
+  if (row.price === '' || row.price === null || !isFinite(price) || price < 0) throw notAvailable;
+  if (!toBool_(row.visible, true)) throw notAvailable;
+  return { id: /^\d+$/.test(key) ? Number(key) : key, name: name, price: price };
+}
+
+/** "R261207-3FA9C1": R + date + 6 random characters (the letter keeps Sheets from reading it as a number). */
+function newOrderId_(now) {
+  const timeZone = Session.getScriptTimeZone() || 'Africa/Lagos';
+  const day = Utilities.formatDate(now, timeZone, 'yyMMdd');
+  return 'R' + day + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 6).toUpperCase();
+}
+
+function readCount_(cache, key) {
+  const n = Number(cache.get(key));
+  return isFinite(n) && n > 0 ? n : 0;
+}
+
+function ordersBusy_() {
+  return new ApiError('Too many order requests right now. Please try again in a minute.', 'BUSY');
 }
 
 // ===== 9. Admin actions =====================================================
@@ -602,14 +753,27 @@ function productFromRow_(row) {
     image: cellText_(row.image),
     inStock: toBool_(row.inStock, true),
     visible: toBool_(row.visible, true),
-    updatedAt: Object.prototype.toString.call(updated) === '[object Date]'
-      ? (isNaN(updated.getTime()) ? '' : updated.toISOString())
-      : cellText_(updated)
+    updatedAt: dateText_(updated)
   };
 }
 
 function cellText_(value) {
   return value === null || value === undefined ? '' : String(value).trim();
+}
+
+/** Date cell -> ISO text ('' if not a valid date; typed text is passed through). */
+function dateText_(value) {
+  if (Object.prototype.toString.call(value) === '[object Date]') {
+    return isNaN(value.getTime()) ? '' : value.toISOString();
+  }
+  return cellText_(value);
+}
+
+/** Date cell or date text -> milliseconds (NaN if unknown). */
+function timeOf_(value) {
+  if (Object.prototype.toString.call(value) === '[object Date]') return value.getTime();
+  const s = cellText_(value);
+  return s === '' ? NaN : new Date(s).getTime();
 }
 
 /** Comparable id: 5, "5" and "5.0" all become "5". */
@@ -618,15 +782,21 @@ function idKey_(value) {
   return /^\d+(\.0+)?$/.test(s) ? String(Number(s)) : s;
 }
 
-/** The one row with this id (looked up fresh inside the lock). */
+/** The one product row with this id (looked up fresh inside the lock). */
 function findProductRow_(rows, id) {
+  return findRowById_(rows, id, 'products', SHEETS.products);
+}
+
+/** The one row with this id. noun: 'products' | 'orders' (for the messages). */
+function findRowById_(rows, id, noun, tabName) {
   const key = idKey_(id);
   const matches = rows.filter(function (row) { return idKey_(row.id) === key; });
   if (matches.length === 0) {
-    throw new ApiError('This product no longer exists. Reload the list and try again.', 'NOT_FOUND');
+    const thing = noun === 'orders' ? 'order' : 'product';
+    throw new ApiError('This ' + thing + ' no longer exists. Reload the list and try again.', 'NOT_FOUND');
   }
   if (matches.length > 1) {
-    throw new ApiError('Two products share the id ' + key + '. Give each row its own id in the Products tab first.', 'BAD_REQUEST');
+    throw new ApiError('Two ' + noun + ' share the id ' + key + '. Give each row its own id in the ' + tabName + ' tab first.', 'BAD_REQUEST');
   }
   return matches[0];
 }
@@ -773,6 +943,192 @@ function cleanImageFileName_(value, mimeType) {
     .slice(0, 60) || 'product';
   const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
   return base + '-' + stamp + '.' + IMAGE_MIME_EXTENSIONS[mimeType];
+}
+
+// ----- Orders and overview (Step 8.5) -----
+
+/**
+ * { status?: 'all' | 'Requested' | 'Completed' | 'Cancelled', limit? }
+ * -> { orders (newest first, at most `limit`), total (all matching), limit, status }
+ */
+function actionListOrders_(data) {
+  const status = data.status === undefined || data.status === null || data.status === 'all' || data.status === ''
+    ? 'all' : cleanOrderStatus_(data.status);
+  const limit = data.limit === undefined || data.limit === null || data.limit === ''
+    ? ORDER_LIST_DEFAULT_LIMIT : cleanInt_(data.limit, 'Limit', 1, ORDER_LIST_MAX_LIMIT);
+
+  const rows = readSheetObjects_(SHEETS.orders);
+  const matching = rows
+    .map(function (row) { return { row: row, order: orderFromRow_(row), time: timeOf_(row.createdAt) }; })
+    .filter(function (item) { return status === 'all' || item.order.status === status; });
+  // Newest first; rows without a date go last, in Sheet order (newest row first).
+  matching.sort(function (a, b) {
+    const ta = isNaN(a.time) ? -Infinity : a.time;
+    const tb = isNaN(b.time) ? -Infinity : b.time;
+    return tb !== ta ? tb - ta : b.row._row - a.row._row;
+  });
+  return {
+    orders: matching.slice(0, limit).map(function (item) { return item.order; }),
+    total: matching.length,
+    limit: limit,
+    status: status
+  };
+}
+
+/**
+ * { id, status, quantity?, total? } -> the updated order.
+ * quantity / total may only be sent when marking Completed (the final deal on
+ * WhatsApp can differ). A new quantity without a total recalculates the total
+ * from the unit price.
+ */
+function actionSetOrderStatus_(data) {
+  const id = cleanOrderId_(data.id);
+  const status = cleanOrderStatus_(data.status);
+  const given = function (v) { return v !== undefined && v !== null && v !== ''; };
+  if ((given(data.quantity) || given(data.total)) && status !== 'Completed') {
+    throw new ApiError('Quantity and total can only be changed when marking an order Completed.', 'BAD_REQUEST');
+  }
+  const quantity = given(data.quantity)
+    ? cleanInt_(data.quantity, 'Quantity', 1, ORDER_LIMITS.maxAdjustedQuantity) : null;
+  const total = given(data.total) ? cleanTotal_(data.total) : null;
+
+  return withLock_(function () {
+    const sheet = getSheet_(SHEETS.orders);
+    const columns = getColumnMap_(sheet, HEADERS.Orders);
+    const found = findRowById_(readSheetObjects_(SHEETS.orders), id, 'orders', SHEETS.orders);
+    const values = { status: status, updatedAt: new Date() };
+    if (quantity !== null) {
+      values.quantity = quantity;
+      const unit = Number(found.unitPrice);
+      if (total === null && found.unitPrice !== '' && found.unitPrice !== null && isFinite(unit)) {
+        values.total = roundMoney_(unit * quantity);
+      }
+    }
+    if (total !== null) values.total = total;
+    writeCells_(sheet, found._row, columns, values);
+    return orderFromRow_(Object.assign({}, found, values));
+  });
+}
+
+/**
+ * { period: '7d' | '30d' | 'all' } (default 30d) -> dashboard numbers.
+ * counts are for right now; sales and bestSellers cover orders created in the period.
+ */
+function actionGetStats_(data) {
+  const period = data.period === undefined || data.period === null || data.period === '' ? '30d' : data.period;
+  if (typeof period !== 'string' || !Object.prototype.hasOwnProperty.call(STATS_PERIODS, period)) {
+    throw new ApiError('Period must be 7d, 30d or all.', 'BAD_REQUEST');
+  }
+  const now = Date.now();
+  const days = STATS_PERIODS[period];
+  const since = days === null ? null : now - days * 24 * 60 * 60 * 1000;
+
+  const products = readSheetObjects_(SHEETS.products);
+  const orderRows = readSheetObjects_(SHEETS.orders);
+  const messages = readSheetObjects_(SHEETS.messages);
+  const orders = orderRows.map(orderFromRow_);
+
+  const names = {};
+  products.forEach(function (row) {
+    const key = idKey_(row.id);
+    if (key) names[key] = cellText_(row.name);
+  });
+
+  const byProduct = {};
+  const sales = { revenue: 0, completedOrders: 0, requests: 0 };
+  orders.forEach(function (order, i) {
+    const time = timeOf_(orderRows[i].createdAt);
+    if (since !== null && !(time >= since)) return;
+    const key = idKey_(order.productId);
+    let item = byProduct[key];
+    if (!item) {
+      const exists = Object.prototype.hasOwnProperty.call(names, key);
+      item = byProduct[key] = {
+        productId: order.productId,
+        name: (exists && names[key]) || order.productName || 'Unknown product',
+        exists: exists,
+        completedQuantity: 0,
+        completedRevenue: 0,
+        requests: 0
+      };
+    }
+    item.requests++;
+    sales.requests++;
+    if (order.status === 'Completed') {
+      const qty = typeof order.quantity === 'number' && order.quantity > 0 ? order.quantity : 0;
+      const total = typeof order.total === 'number' && order.total > 0 ? order.total : 0;
+      item.completedQuantity += qty;
+      item.completedRevenue += total;
+      sales.completedOrders++;
+      sales.revenue += total;
+    }
+  });
+
+  const bestSellers = Object.keys(byProduct)
+    .map(function (key) { return byProduct[key]; })
+    .sort(function (a, b) {
+      return (b.completedQuantity - a.completedQuantity) || (b.requests - a.requests) ||
+        (b.completedRevenue - a.completedRevenue);
+    })
+    .slice(0, BEST_SELLERS_LIMIT)
+    .map(function (item) {
+      item.completedRevenue = roundMoney_(item.completedRevenue);
+      return item;
+    });
+
+  return {
+    period: period,
+    since: since === null ? null : new Date(since).toISOString(),
+    generatedAt: new Date(now).toISOString(),
+    counts: {
+      products: products.length,
+      outOfStock: products.filter(function (row) { return !toBool_(row.inStock, true); }).length,
+      openOrders: orders.filter(function (order) { return order.status === 'Requested'; }).length,
+      // The Messages "read" column: blank (or no/false) = unread.
+      unreadMessages: messages.filter(function (row) { return !toBool_(row.read, false); }).length
+    },
+    sales: { revenue: roundMoney_(sales.revenue), completedOrders: sales.completedOrders, requests: sales.requests },
+    bestSellers: bestSellers
+  };
+}
+
+/** Sheet row -> order for the dashboard (never includes _row). */
+function orderFromRow_(row) {
+  const productKey = idKey_(row.productId);
+  return {
+    id: idKey_(row.id),
+    createdAt: dateText_(row.createdAt),
+    productId: /^\d+$/.test(productKey) ? Number(productKey) : productKey,
+    productName: cellText_(row.productName),
+    quantity: numberOrNull_(row.quantity),
+    unitPrice: numberOrNull_(row.unitPrice),
+    total: numberOrNull_(row.total),
+    status: normalizeOrderStatus_(row.status),
+    updatedAt: dateText_(row.updatedAt)
+  };
+}
+
+function numberOrNull_(value) {
+  if (value === '' || value === null || value === undefined) return null;
+  const n = Number(value);
+  return isFinite(n) ? n : null;
+}
+
+/** "completed" -> "Completed"; blank -> "Requested"; anything else is shown as typed. */
+function normalizeOrderStatus_(value) {
+  const s = cellText_(value);
+  if (s === '') return 'Requested';
+  const match = ORDER_STATUSES.filter(function (st) { return st.toLowerCase() === s.toLowerCase(); });
+  return match.length ? match[0] : s;
+}
+
+function cleanOrderStatus_(value) {
+  const s = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  const match = ORDER_STATUSES.filter(function (st) { return st.toLowerCase() === s; });
+  if (!match.length) {
+    throw new ApiError('Status must be one of: ' + ORDER_STATUSES.join(', ') + '.', 'BAD_REQUEST');
+  }
+  return match[0];
 }
 
 // ===== 10. Catalog cache ====================================================

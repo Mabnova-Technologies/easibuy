@@ -101,11 +101,28 @@
         </div>
 
         <section class="admin-panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="-1">
-          <h2 class="admin-panel-title">Overview</h2>
-          <div class="admin-placeholder">
-            <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
-            <p class="admin-placeholder-title">Coming in Step 8.5</p>
-            <p class="mb-0">Totals, open order requests and your best sellers will show here.</p>
+          <div class="admin-panel-head">
+            <h2 class="admin-panel-title">Overview</h2>
+            <button type="button" class="admin-icon-btn" id="overview-refresh-btn" aria-label="Reload the overview" title="Reload">
+              <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <!-- Sales period: revenue and best sellers follow it, the other cards are "right now" -->
+          <div class="period-switch" role="group" aria-label="Sales period" id="overview-period">
+            <button type="button" class="period-btn" data-period="7d" aria-pressed="false">7 days</button>
+            <button type="button" class="period-btn" data-period="30d" aria-pressed="true">30 days</button>
+            <button type="button" class="period-btn" data-period="all" aria-pressed="false">All time</button>
+          </div>
+
+          <!-- Loading and error states (built by js/admin.js) -->
+          <div class="admin-state" id="overview-state" aria-live="polite"></div>
+
+          <div class="overview-body" id="overview-body" hidden>
+            <div class="stat-grid" id="overview-stats"></div>
+            <h3 class="overview-subtitle" id="best-sellers-title">Best sellers</h3>
+            <p class="admin-hint" id="best-sellers-hint">Ranked by completed quantity, then by requests.</p>
+            <div id="best-sellers"></div>
           </div>
         </section>
 
@@ -151,11 +168,34 @@
 
         <section class="admin-panel" role="tabpanel" id="panel-orders" aria-labelledby="tab-orders" tabindex="-1" hidden>
           <h2 class="admin-panel-title">Orders</h2>
-          <div class="admin-placeholder">
-            <i class="bi bi-receipt" aria-hidden="true"></i>
-            <p class="admin-placeholder-title">Coming in Step 8.5</p>
-            <p class="mb-0">Order requests from WhatsApp, marked Completed or Cancelled.</p>
+          <p class="admin-note">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            Requests are logged when a customer taps Order on WhatsApp. Mark them Completed once the sale is done.
+          </p>
+
+          <div class="admin-toolbar admin-toolbar--orders">
+            <div class="admin-filter">
+              <label class="visually-hidden" for="order-filter">Status</label>
+              <select class="form-select" id="order-filter">
+                <option value="all">All orders</option>
+                <option value="Requested">Requested</option>
+                <option value="Completed">Completed</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+            </div>
+            <button type="button" class="admin-icon-btn" id="order-refresh-btn" aria-label="Reload the order list" title="Reload the list">
+              <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+            </button>
           </div>
+
+          <p class="admin-count" id="order-count" aria-live="polite"></p>
+          <div class="admin-alert" id="order-feedback" role="status" aria-live="polite" hidden></div>
+
+          <!-- Loading, error and empty states (built by js/admin.js) -->
+          <div class="admin-state" id="order-state" aria-live="polite"></div>
+
+          <!-- Table on desktop, cards on phones (same markup, see css/style.css) -->
+          <div class="order-admin-list" id="order-list"></div>
         </section>
 
         <section class="admin-panel" role="tabpanel" id="panel-messages" aria-labelledby="tab-messages" tabindex="-1" hidden>
@@ -286,6 +326,44 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Mark an order Completed (Step 8.5): quantity and total can be adjusted to the final deal -->
+  <div class="modal fade admin-modal" id="complete-modal" tabindex="-1" aria-labelledby="complete-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content" id="complete-form" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title" id="complete-modal-title">Mark as completed</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="admin-alert admin-alert--error" id="complete-error" role="alert" hidden></div>
+          <p class="complete-product" id="complete-product"></p>
+          <p class="admin-hint">Change these if the final deal on WhatsApp was different.</p>
+
+          <div class="mb-3">
+            <label class="form-label" for="complete-quantity">Quantity</label>
+            <input type="number" class="form-control" id="complete-quantity" min="1" max="999" step="1" inputmode="numeric" required aria-describedby="complete-quantity-error">
+            <div class="invalid-feedback d-block" id="complete-quantity-error" hidden></div>
+          </div>
+          <div class="mb-1">
+            <label class="form-label" for="complete-total">Total (Naira)</label>
+            <div class="input-group">
+              <span class="input-group-text" aria-hidden="true">₦</span>
+              <input type="number" class="form-control" id="complete-total" min="0" step="any" inputmode="decimal" required aria-describedby="complete-total-error">
+            </div>
+            <div class="invalid-feedback d-block" id="complete-total-error" hidden></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-brand btn-brand-outline" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn-brand" id="complete-save-btn">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+            <span class="btn-label">Mark completed</span>
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 

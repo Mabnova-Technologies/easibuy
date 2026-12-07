@@ -179,7 +179,13 @@ function cacheElements() {
     'product-description', 'product-description-count', 'product-image', 'product-instock',
     'product-visible', 'product-save-btn', 'image-preview-img', 'image-preview-empty',
     'image-preview-text', 'image-file', 'image-upload-btn', 'image-upload-status',
-    'delete-modal', 'delete-product-name', 'delete-error', 'delete-confirm-btn'
+    'delete-modal', 'delete-product-name', 'delete-error', 'delete-confirm-btn',
+    // Orders and Overview panels (Step 8.5)
+    'order-filter', 'order-refresh-btn', 'order-count', 'order-feedback', 'order-state', 'order-list',
+    'complete-modal', 'complete-form', 'complete-error', 'complete-product', 'complete-quantity',
+    'complete-quantity-error', 'complete-total', 'complete-total-error', 'complete-save-btn',
+    'overview-refresh-btn', 'overview-period', 'overview-state', 'overview-body', 'overview-stats',
+    'best-sellers', 'best-sellers-hint'
   ].forEach((id) => {
     els[id.replace(/-([a-z])/g, (m, ch) => ch.toUpperCase())] = document.getElementById(id);
   });
@@ -337,6 +343,8 @@ function endSession(code, serverMessage, email) {
   verifyCounter++;
   clearToken();
   resetProductsPanel();
+  resetOrdersPanel();
+  resetOverviewPanel();
   showSignInScreen();
   if (code === 'FORBIDDEN') {
     showMessage('denied', 'Access denied',
@@ -454,7 +462,10 @@ function activateTab(name, focusTab) {
   if (window.location.hash.slice(1) !== name) {
     history.replaceState(null, '', `#${name}`);
   }
-  if (name === 'products' && currentScreen === 'dashboard') ensureProductsLoaded();
+  if (currentScreen !== 'dashboard') return;
+  if (name === 'products') ensureProductsLoaded();
+  else if (name === 'orders') ensureOrdersLoaded();
+  else if (name === 'overview') ensureOverviewLoaded();
 }
 
 function handleTabClick(event) {
@@ -510,7 +521,7 @@ const productState = {
   uploadCounter: 0,       // ignores an upload that finishes after the form closed
   lastTrigger: null
 };
-let feedbackTimer = null;
+const feedbackTimers = new Map();   // feedback box -> auto-hide timer
 let previewTimer = null;
 let switchCounter = 0;
 
@@ -655,67 +666,78 @@ function renderProductState(type, message) {
   const box = els.productState;
   box.replaceChildren();
   if (!type) return;
-
   if (type === 'loading') {
-    const status = document.createElement('div');
-    status.className = 'admin-status';
-    status.setAttribute('role', 'status');
-    const spinner = document.createElement('span');
-    spinner.className = 'spinner-border spinner-border-sm';
-    spinner.setAttribute('aria-hidden', 'true');
-    const text = document.createElement('span');
-    text.textContent = 'Loading products...';
-    status.append(spinner, text);
-    box.append(status);
-    return;
+    box.append(buildLoadingStatus('Loading products...'));
+  } else if (type === 'error') {
+    box.append(buildLoadError('Could not load your products', message, loadProducts));
+  } else if (type === 'empty') {
+    box.append(buildPlaceholder('bi bi-box-seam', 'No products yet',
+      'Add your first product and it will appear on the website.', 'Add a product',
+      (event) => openProductForm(null, event.currentTarget)));
+  } else {
+    box.append(buildPlaceholder('bi bi-search', 'No products match',
+      'Try another word or category.', 'Clear search', clearProductFilters));
   }
+}
 
-  if (type === 'error') {
-    const alert = document.createElement('div');
-    alert.className = 'admin-alert admin-alert--error';
-    alert.setAttribute('role', 'alert');
-    const title = document.createElement('p');
-    title.className = 'admin-alert-title';
-    title.textContent = 'Could not load your products';
-    const text = document.createElement('p');
-    text.textContent = message || FALLBACK_MESSAGES.SERVER_ERROR;
-    const retry = document.createElement('button');
-    retry.type = 'button';
-    retry.className = 'btn-brand btn-brand-outline admin-small-btn mt-2';
-    const retryIcon = document.createElement('i');
-    retryIcon.className = 'bi bi-arrow-clockwise';
-    retryIcon.setAttribute('aria-hidden', 'true');
-    retry.append(retryIcon, document.createTextNode(' Try again'));
-    retry.addEventListener('click', loadProducts);
-    alert.append(title, text, retry);
-    box.append(alert);
-    return;
-  }
+// --- Shared state boxes (loading / error / empty), used by every panel ---
 
+function buildLoadingStatus(label) {
+  const status = document.createElement('div');
+  status.className = 'admin-status';
+  status.setAttribute('role', 'status');
+  const spinner = document.createElement('span');
+  spinner.className = 'spinner-border spinner-border-sm';
+  spinner.setAttribute('aria-hidden', 'true');
+  const text = document.createElement('span');
+  text.textContent = label;
+  status.append(spinner, text);
+  return status;
+}
+
+function buildLoadError(titleText, message, onRetry) {
+  const alert = document.createElement('div');
+  alert.className = 'admin-alert admin-alert--error';
+  alert.setAttribute('role', 'alert');
+  const title = document.createElement('p');
+  title.className = 'admin-alert-title';
+  title.textContent = titleText;
+  const text = document.createElement('p');
+  text.textContent = message || FALLBACK_MESSAGES.SERVER_ERROR;
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'btn-brand btn-brand-outline admin-small-btn mt-2';
+  const retryIcon = document.createElement('i');
+  retryIcon.className = 'bi bi-arrow-clockwise';
+  retryIcon.setAttribute('aria-hidden', 'true');
+  retry.append(retryIcon, document.createTextNode(' Try again'));
+  retry.addEventListener('click', () => onRetry());
+  alert.append(title, text, retry);
+  return alert;
+}
+
+// Button is optional (no buttonText = no button).
+function buildPlaceholder(iconClass, titleText, bodyText, buttonText, onClick) {
   const placeholder = document.createElement('div');
   placeholder.className = 'admin-placeholder';
   const icon = document.createElement('i');
-  icon.className = type === 'empty' ? 'bi bi-box-seam' : 'bi bi-search';
+  icon.className = iconClass;
   icon.setAttribute('aria-hidden', 'true');
   const title = document.createElement('p');
   title.className = 'admin-placeholder-title';
+  title.textContent = titleText;
   const text = document.createElement('p');
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'btn-brand btn-brand-outline admin-small-btn';
-  if (type === 'empty') {
-    title.textContent = 'No products yet';
-    text.textContent = 'Add your first product and it will appear on the website.';
-    button.textContent = 'Add a product';
-    button.addEventListener('click', (event) => openProductForm(null, event.currentTarget));
-  } else {
-    title.textContent = 'No products match';
-    text.textContent = 'Try another word or category.';
-    button.textContent = 'Clear search';
-    button.addEventListener('click', clearProductFilters);
+  text.textContent = bodyText;
+  placeholder.append(icon, title, text);
+  if (buttonText) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-brand btn-brand-outline admin-small-btn';
+    button.textContent = buttonText;
+    button.addEventListener('click', onClick);
+    placeholder.append(button);
   }
-  placeholder.append(icon, title, text, button);
-  box.append(placeholder);
+  return placeholder;
 }
 
 function buildProductTable(list) {
@@ -880,10 +902,9 @@ function clearProductFilters() {
 
 // --- Feedback line above the list ---
 
-// type: 'success' | 'error'. Text only.
-function showProductFeedback(type, text) {
-  clearTimeout(feedbackTimer);
-  const box = els.productFeedback;
+// Shared by the Products and Orders panels. type: 'success' | 'error'. Text only.
+function showFeedback(box, type, text) {
+  clearTimeout(feedbackTimers.get(box));
   box.replaceChildren();
   box.className = `admin-alert admin-alert--${type} admin-feedback`;
   const p = document.createElement('p');
@@ -893,16 +914,25 @@ function showProductFeedback(type, text) {
   close.type = 'button';
   close.className = 'btn-close';
   close.setAttribute('aria-label', 'Dismiss');
-  close.addEventListener('click', hideProductFeedback);
+  close.addEventListener('click', () => hideFeedback(box));
   box.append(p, close);
   box.hidden = false;
-  if (type === 'success') feedbackTimer = setTimeout(hideProductFeedback, FEEDBACK_HIDE_MS);
+  if (type === 'success') feedbackTimers.set(box, setTimeout(() => hideFeedback(box), FEEDBACK_HIDE_MS));
+}
+
+function hideFeedback(box) {
+  clearTimeout(feedbackTimers.get(box));
+  feedbackTimers.delete(box);
+  box.hidden = true;
+  box.replaceChildren();
+}
+
+function showProductFeedback(type, text) {
+  showFeedback(els.productFeedback, type, text);
 }
 
 function hideProductFeedback() {
-  clearTimeout(feedbackTimer);
-  els.productFeedback.hidden = true;
-  els.productFeedback.replaceChildren();
+  hideFeedback(els.productFeedback);
 }
 
 // --- One-tap stock toggle (optimistic, rolled back on error) ---
@@ -941,6 +971,7 @@ async function toggleStock(input) {
     const saved = await api('setStock', { id: product.id, inStock: next });
     if (counter !== productState.loadCounter) return; // list reloaded or signed out
     if (saved && typeof saved === 'object') Object.assign(product, normalizeAdminProduct(saved));
+    markOverviewStale();
   } catch (error) {
     if (counter !== productState.loadCounter || isSessionError(error)) return;
     product.inStock = previous;
@@ -1109,6 +1140,7 @@ async function submitProductForm(event) {
     const index = productState.list.findIndex((p) => productKey(p.id) === productKey(saved.id));
     if (index === -1) productState.list.push(saved);
     else productState.list[index] = saved;
+    markOverviewStale();
     getModal(els.productModal).hide();
     renderProducts();
     showProductFeedback('success', editing ? `Saved changes to "${saved.name}".` : `Added "${saved.name}".`);
@@ -1320,6 +1352,7 @@ async function confirmDelete() {
     await api('deleteProduct', { id: product.id });
     if (counter !== productState.loadCounter) return;
     productState.list = productState.list.filter((p) => productKey(p.id) !== key);
+    markOverviewStale();
     productState.lastTrigger = null; // its row is gone
     getModal(els.deleteModal).hide();
     renderProducts();
@@ -1389,6 +1422,644 @@ function initProducts() {
   els.deleteModal.addEventListener('hidden.bs.modal', restoreFocusAfterModal);
 }
 
+// --- Orders panel (Step 8.5) ------------------------------------------------------
+// Requests logged by cart.html (logOrder). Limits mirror actionSetOrderStatus_
+// in apps-script/Code.gs; the server checks everything again.
+
+const ORDER_STATUSES = ['Requested', 'Completed', 'Cancelled'];
+const ORDER_BADGES = {
+  Requested: { className: 'is-requested', icon: 'bi bi-hourglass-split' },
+  Completed: { className: 'is-completed', icon: 'bi bi-check-circle' },
+  Cancelled: { className: 'is-cancelled', icon: 'bi bi-x-circle' }
+};
+const ORDER_LIMITS = { maxQuantity: 999, maxTotal: 10000000000 };
+const dateTimeFormatter = new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' });
+
+const orderState = {
+  list: [],
+  total: 0,
+  loaded: false,
+  loading: false,
+  loadCounter: 0,         // ignores answers to an older list request
+  status: 'all',
+  pending: new Set(),     // order ids with a status change on the way
+  completingId: null,
+  totalEdited: false,     // the admin typed a total: stop recalculating it
+  saving: false,
+  lastTrigger: null
+};
+
+function numberOrNull(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function normalizeAdminOrder(value) {
+  const o = value && typeof value === 'object' ? value : {};
+  const text = (v) => (typeof v === 'string' ? v : (typeof v === 'number' ? String(v) : ''));
+  return {
+    id: text(o.id),
+    createdAt: text(o.createdAt),
+    productId: typeof o.productId === 'number' || typeof o.productId === 'string' ? o.productId : '',
+    productName: text(o.productName),
+    quantity: numberOrNull(o.quantity),
+    unitPrice: numberOrNull(o.unitPrice),
+    total: numberOrNull(o.total),
+    status: text(o.status) || 'Requested',
+    updatedAt: text(o.updatedAt)
+  };
+}
+
+function formatDateTime(value) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return value || 'No date';
+  return dateTimeFormatter.format(date);
+}
+
+function findOrder(id) {
+  return orderState.list.find((o) => o.id === id) || null;
+}
+
+// --- Loading the list ---
+
+async function loadOrders() {
+  const attempt = ++orderState.loadCounter;
+  orderState.loading = true;
+  orderState.pending.clear();
+  els.orderList.replaceChildren();
+  els.orderCount.textContent = '';
+  renderOrderState('loading');
+  try {
+    const data = await api('listOrders', { status: orderState.status });
+    if (attempt !== orderState.loadCounter) return;
+    const list = data && Array.isArray(data.orders) ? data.orders : [];
+    orderState.list = list.filter((o) => o && typeof o === 'object').map(normalizeAdminOrder);
+    const total = data ? Number(data.total) : NaN;
+    orderState.total = Number.isInteger(total) && total >= orderState.list.length ? total : orderState.list.length;
+    orderState.loaded = true;
+    renderOrders();
+  } catch (error) {
+    if (attempt !== orderState.loadCounter || isSessionError(error)) return;
+    renderOrderState('error', error.message);
+  } finally {
+    if (attempt === orderState.loadCounter) orderState.loading = false;
+  }
+}
+
+function ensureOrdersLoaded() {
+  if (!orderState.loaded && !orderState.loading) loadOrders();
+}
+
+function resetOrdersPanel() {
+  orderState.loadCounter++;
+  orderState.list = [];
+  orderState.total = 0;
+  orderState.loaded = false;
+  orderState.loading = false;
+  orderState.pending.clear();
+  orderState.lastTrigger = null;
+  const modal = window.bootstrap && window.bootstrap.Modal ? window.bootstrap.Modal.getInstance(els.completeModal) : null;
+  if (modal) modal.hide();
+  els.orderList.replaceChildren();
+  els.orderState.replaceChildren();
+  els.orderCount.textContent = '';
+  hideFeedback(els.orderFeedback);
+}
+
+// --- Rendering the list ---
+
+// type: loading | error | empty | '' (nothing)
+function renderOrderState(type, message) {
+  const box = els.orderState;
+  box.replaceChildren();
+  if (!type) return;
+  if (type === 'loading') {
+    box.append(buildLoadingStatus('Loading orders...'));
+  } else if (type === 'error') {
+    box.append(buildLoadError('Could not load your orders', message, loadOrders));
+  } else if (orderState.status === 'all') {
+    box.append(buildPlaceholder('bi bi-receipt', 'No order requests yet',
+      'They appear here when a customer taps Order on WhatsApp.'));
+  } else {
+    box.append(buildPlaceholder('bi bi-funnel', `No ${orderState.status.toLowerCase()} orders`,
+      'Nothing with this status right now.', 'Show all orders', () => setOrderFilter('all')));
+  }
+}
+
+function renderOrders() {
+  const shown = orderState.list.length;
+  if (shown === 0) {
+    els.orderCount.textContent = '';
+    els.orderList.replaceChildren();
+    renderOrderState('empty');
+    return;
+  }
+  const noun = orderState.status === 'all' ? 'order' : `${orderState.status.toLowerCase()} order`;
+  els.orderCount.textContent = orderState.total > shown
+    ? `Showing the newest ${shown} of ${orderState.total} ${noun}s`
+    : `${shown} ${noun}${shown === 1 ? '' : 's'}, newest first`;
+  renderOrderState('');
+  els.orderList.replaceChildren(buildOrderTable(orderState.list));
+}
+
+function buildOrderTable(list) {
+  const table = document.createElement('table');
+  table.className = 'table order-table';
+  const caption = document.createElement('caption');
+  caption.className = 'visually-hidden';
+  caption.textContent = 'Order requests, newest first';
+  const thead = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  [['Date'], ['Product'], ['Qty'], ['Total'], ['Status'], ['Actions', true]].forEach(([label, hiddenLabel]) => {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    if (hiddenLabel) {
+      const span = document.createElement('span');
+      span.className = 'visually-hidden';
+      span.textContent = label;
+      th.append(span);
+    } else {
+      th.textContent = label;
+    }
+    headRow.append(th);
+  });
+  thead.append(headRow);
+  const tbody = document.createElement('tbody');
+  list.forEach((order) => tbody.append(buildOrderRow(order)));
+  table.append(caption, thead, tbody);
+  return table;
+}
+
+function buildOrderBadge(status) {
+  const info = ORDER_BADGES[status] || { className: 'is-other', icon: 'bi bi-question-circle' };
+  const badge = document.createElement('span');
+  badge.className = `order-badge ${info.className}`;
+  const icon = document.createElement('i');
+  icon.className = info.icon;
+  icon.setAttribute('aria-hidden', 'true');
+  badge.append(icon, document.createTextNode(` ${status}`));
+  return badge;
+}
+
+function buildOrderRow(order) {
+  const usable = order.id !== '';
+  const name = order.productName || '(no name)';
+  const row = document.createElement('tr');
+  row.className = `ot-row ${(ORDER_BADGES[order.status] || { className: 'is-other' }).className}`;
+
+  const date = document.createElement('td');
+  date.className = 'ot-date';
+  date.textContent = formatDateTime(order.createdAt);
+
+  const product = document.createElement('th');
+  product.scope = 'row';
+  product.className = 'ot-product';
+  product.textContent = name;
+  if (order.id) {
+    const ref = document.createElement('span');
+    ref.className = 'ot-ref';
+    ref.textContent = `Ref ${order.id}`;
+    product.append(ref);
+  }
+
+  const qty = document.createElement('td');
+  qty.className = 'ot-qty';
+  const qtyLabel = document.createElement('span');
+  qtyLabel.className = 'ot-label';
+  qtyLabel.textContent = 'Qty ';
+  qty.append(qtyLabel, document.createTextNode(order.quantity === null ? '?' : String(order.quantity)));
+
+  const total = document.createElement('td');
+  total.className = 'ot-total';
+  total.textContent = formatNaira(order.total);
+
+  const status = document.createElement('td');
+  status.className = 'ot-status';
+  status.append(buildOrderBadge(order.status));
+
+  const actions = document.createElement('td');
+  actions.className = 'ot-actions';
+  const busy = !usable || orderState.pending.has(order.id);
+  if (order.status === 'Requested') {
+    actions.append(
+      buildRowButton('complete', order.id, 'bi bi-check-lg', 'Complete', `Mark ${name} completed`, !busy),
+      buildRowButton('cancel', order.id, 'bi bi-x-lg', 'Cancel', `Cancel the request for ${name}`, !busy)
+    );
+  } else {
+    actions.append(buildRowButton('reopen', order.id, 'bi bi-arrow-counterclockwise', 'Reopen',
+      `Reopen the request for ${name}`, !busy));
+  }
+
+  row.append(date, product, qty, total, status, actions);
+  return row;
+}
+
+function setOrderFilter(status) {
+  orderState.status = status === 'all' || ORDER_STATUSES.includes(status) ? status : 'all';
+  els.orderFilter.value = orderState.status;
+  hideFeedback(els.orderFeedback);
+  loadOrders();
+}
+
+// Puts the server's copy of an order into the list (or drops it if it no longer matches the filter).
+function applyOrderUpdate(saved) {
+  const index = orderState.list.findIndex((o) => o.id === saved.id);
+  if (index === -1) return;
+  if (orderState.status !== 'all' && saved.status !== orderState.status) {
+    orderState.list.splice(index, 1);
+    orderState.total = Math.max(orderState.list.length, orderState.total - 1);
+  } else {
+    orderState.list[index] = saved;
+  }
+  markOverviewStale();
+  renderOrders();
+}
+
+// --- Cancel / reopen (one tap; both can be undone) ---
+
+function getOrderButtons(id) {
+  return Array.from(els.orderList.querySelectorAll('button[data-action]'))
+    .filter((button) => button.dataset.key === id);
+}
+
+function setOrderButtonsBusy(id, busy) {
+  getOrderButtons(id).forEach((button) => { button.disabled = busy; });
+}
+
+// After the list is redrawn: back to that order's first button, or the panel.
+function focusOrder(id) {
+  const button = getOrderButtons(id).find((b) => !b.disabled);
+  if (button) button.focus();
+  else document.getElementById('panel-orders').focus();
+}
+
+async function changeOrderStatus(order, status) {
+  if (orderState.pending.has(order.id)) return;
+  const counter = orderState.loadCounter;
+  orderState.pending.add(order.id);
+  setOrderButtonsBusy(order.id, true);
+  try {
+    const saved = normalizeAdminOrder(await api('setOrderStatus', { id: order.id, status }));
+    if (counter !== orderState.loadCounter) return;
+    orderState.pending.delete(order.id);
+    applyOrderUpdate(saved.id ? saved : { ...order, status });
+    showFeedback(els.orderFeedback, 'success', status === 'Cancelled'
+      ? `Cancelled the request for "${order.productName}".`
+      : `Reopened the request for "${order.productName}".`);
+    focusOrder(order.id);
+  } catch (error) {
+    if (counter !== orderState.loadCounter || isSessionError(error)) return;
+    orderState.pending.delete(order.id);
+    setOrderButtonsBusy(order.id, false);
+    showFeedback(els.orderFeedback, 'error', `Could not update "${order.productName}". ${error.message}`);
+  }
+}
+
+function handleOrderListClick(event) {
+  const button = event.target.closest('button[data-action]');
+  if (!button || !els.orderList.contains(button)) return;
+  const order = findOrder(button.dataset.key);
+  if (!order) return;
+  if (button.dataset.action === 'complete') openCompleteForm(order, button);
+  else if (button.dataset.action === 'cancel') changeOrderStatus(order, 'Cancelled');
+  else if (button.dataset.action === 'reopen') changeOrderStatus(order, 'Requested');
+}
+
+// --- Complete dialog (quantity and total can be adjusted) ---
+
+function showCompleteFieldError(field, message) {
+  const input = field === 'quantity' ? els.completeQuantity : els.completeTotal;
+  const feedback = field === 'quantity' ? els.completeQuantityError : els.completeTotalError;
+  input.classList.toggle('is-invalid', Boolean(message));
+  input.setAttribute('aria-invalid', message ? 'true' : 'false');
+  feedback.textContent = message || '';
+  feedback.hidden = !message;
+}
+
+function showCompleteError(message) {
+  els.completeError.textContent = message || '';
+  els.completeError.hidden = !message;
+}
+
+function openCompleteForm(order, trigger) {
+  const modal = getModal(els.completeModal);
+  if (!modal) {
+    showFeedback(els.orderFeedback, 'error', 'Part of this page did not load. Please reload the page.');
+    return;
+  }
+  orderState.completingId = order.id;
+  orderState.lastTrigger = trigger || null;
+  orderState.totalEdited = false;
+  const unit = order.unitPrice !== null ? ` (${formatNaira(order.unitPrice)} each)` : '';
+  els.completeProduct.textContent = `${order.productName || '(no name)'}${unit}, requested ${formatDateTime(order.createdAt)}`;
+  els.completeQuantity.value = order.quantity !== null ? String(order.quantity) : '1';
+  els.completeTotal.value = order.total !== null ? String(order.total) : '';
+  showCompleteFieldError('quantity', '');
+  showCompleteFieldError('total', '');
+  showCompleteError('');
+  setButtonBusy(els.completeSaveBtn, false, 'Mark completed');
+  modal.show();
+}
+
+// Keeps the total in step with the quantity until the admin types a total.
+function handleCompleteQuantityInput() {
+  showCompleteFieldError('quantity', '');
+  const order = findOrder(orderState.completingId);
+  const qty = Number(els.completeQuantity.value);
+  if (!order || orderState.totalEdited || order.unitPrice === null) return;
+  if (Number.isInteger(qty) && qty >= 1 && qty <= ORDER_LIMITS.maxQuantity) {
+    els.completeTotal.value = String(Math.round(order.unitPrice * qty * 100) / 100);
+    showCompleteFieldError('total', '');
+  }
+}
+
+async function submitCompleteForm(event) {
+  event.preventDefault();
+  if (orderState.saving) return;
+  const order = findOrder(orderState.completingId);
+  if (!order) {
+    getModal(els.completeModal).hide();
+    return;
+  }
+  showCompleteError('');
+  const qtyText = els.completeQuantity.value.trim();
+  const totalText = els.completeTotal.value.trim();
+  const quantity = Number(qtyText);
+  const total = Number(totalText);
+  const qtyBad = els.completeQuantity.validity.badInput || qtyText === '' || !Number.isInteger(quantity) ||
+    quantity < 1 || quantity > ORDER_LIMITS.maxQuantity;
+  const totalBad = els.completeTotal.validity.badInput || totalText === '' || !Number.isFinite(total) ||
+    total < 0 || total > ORDER_LIMITS.maxTotal;
+  showCompleteFieldError('quantity', qtyBad ? `Quantity must be a whole number from 1 to ${ORDER_LIMITS.maxQuantity}.` : '');
+  showCompleteFieldError('total', totalBad ? 'Total must be a number in Naira, 0 or more.' : '');
+  if (qtyBad) { els.completeQuantity.focus(); return; }
+  if (totalBad) { els.completeTotal.focus(); return; }
+
+  const counter = orderState.loadCounter;
+  orderState.saving = true;
+  orderState.pending.add(order.id);
+  setButtonBusy(els.completeSaveBtn, true, 'Saving...');
+  try {
+    const saved = normalizeAdminOrder(await api('setOrderStatus', {
+      id: order.id, status: 'Completed', quantity, total
+    }));
+    if (counter !== orderState.loadCounter) return;
+    orderState.pending.delete(order.id);
+    orderState.lastTrigger = null; // its buttons are replaced
+    getModal(els.completeModal).hide();
+    applyOrderUpdate(saved.id ? saved : { ...order, status: 'Completed', quantity, total });
+    showFeedback(els.orderFeedback, 'success', `Marked "${order.productName}" completed (${formatNaira(saved.id ? saved.total : total)}).`);
+  } catch (error) {
+    if (counter !== orderState.loadCounter || isSessionError(error)) return;
+    orderState.pending.delete(order.id);
+    if (isModalOpen(els.completeModal)) showCompleteError(error.message);
+    else showFeedback(els.orderFeedback, 'error', `Could not complete "${order.productName}". ${error.message}`);
+  } finally {
+    orderState.saving = false;
+    setButtonBusy(els.completeSaveBtn, false, 'Mark completed');
+  }
+}
+
+function restoreFocusAfterComplete() {
+  if (currentScreen !== 'dashboard') return;
+  const trigger = orderState.lastTrigger;
+  orderState.lastTrigger = null;
+  if (trigger && trigger.isConnected && !trigger.disabled) trigger.focus();
+  else focusOrder(orderState.completingId || '');
+}
+
+function initOrders() {
+  els.orderFilter.addEventListener('change', () => setOrderFilter(els.orderFilter.value));
+  els.orderRefreshBtn.addEventListener('click', () => {
+    hideFeedback(els.orderFeedback);
+    loadOrders();
+  });
+  els.orderList.addEventListener('click', handleOrderListClick);
+  els.completeForm.addEventListener('submit', submitCompleteForm);
+  els.completeQuantity.addEventListener('input', handleCompleteQuantityInput);
+  els.completeTotal.addEventListener('input', () => {
+    orderState.totalEdited = true;
+    showCompleteFieldError('total', '');
+  });
+  els.completeModal.addEventListener('shown.bs.modal', () => els.completeQuantity.focus());
+  els.completeModal.addEventListener('hidden.bs.modal', restoreFocusAfterComplete);
+}
+
+// --- Overview panel (Step 8.5) ------------------------------------------------------
+// All numbers are worked out by getStats on the server.
+
+const STATS_PERIODS = { '7d': 'the last 7 days', '30d': 'the last 30 days', all: 'all time' };
+const overviewState = {
+  period: '30d',
+  data: null,
+  loaded: false,
+  loading: false,
+  stale: false,           // an order or product changed since the last load
+  loadCounter: 0
+};
+
+function toCount(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+function normalizeStats(value) {
+  const d = value && typeof value === 'object' ? value : {};
+  const counts = d.counts && typeof d.counts === 'object' ? d.counts : {};
+  const sales = d.sales && typeof d.sales === 'object' ? d.sales : {};
+  const best = Array.isArray(d.bestSellers) ? d.bestSellers : [];
+  return {
+    counts: {
+      products: toCount(counts.products),
+      outOfStock: toCount(counts.outOfStock),
+      openOrders: toCount(counts.openOrders),
+      unreadMessages: toCount(counts.unreadMessages)
+    },
+    sales: {
+      revenue: toCount(sales.revenue),
+      completedOrders: toCount(sales.completedOrders),
+      requests: toCount(sales.requests)
+    },
+    bestSellers: best.filter((b) => b && typeof b === 'object').map((b) => ({
+      name: typeof b.name === 'string' && b.name ? b.name : 'Unknown product',
+      exists: b.exists !== false,
+      completedQuantity: toCount(b.completedQuantity),
+      completedRevenue: toCount(b.completedRevenue),
+      requests: toCount(b.requests)
+    }))
+  };
+}
+
+async function loadOverview() {
+  const attempt = ++overviewState.loadCounter;
+  overviewState.loading = true;
+  overviewState.stale = false;
+  const updating = overviewState.data !== null;
+  els.overviewBody.classList.toggle('is-updating', updating);
+  els.overviewBody.setAttribute('aria-busy', 'true');
+  els.overviewState.replaceChildren(buildLoadingStatus(updating ? 'Updating...' : 'Loading the overview...'));
+  try {
+    const data = normalizeStats(await api('getStats', { period: overviewState.period }));
+    if (attempt !== overviewState.loadCounter) return;
+    overviewState.data = data;
+    overviewState.loaded = true;
+    els.overviewState.replaceChildren();
+    renderOverview();
+  } catch (error) {
+    if (attempt !== overviewState.loadCounter || isSessionError(error)) return;
+    overviewState.data = null; // the cards may be for another period now
+    els.overviewBody.hidden = true;
+    els.overviewState.replaceChildren(buildLoadError('Could not load the overview', error.message, loadOverview));
+  } finally {
+    if (attempt === overviewState.loadCounter) {
+      overviewState.loading = false;
+      els.overviewBody.classList.remove('is-updating');
+      els.overviewBody.removeAttribute('aria-busy');
+    }
+  }
+}
+
+function ensureOverviewLoaded() {
+  if ((!overviewState.loaded || overviewState.stale) && !overviewState.loading) loadOverview();
+}
+
+function markOverviewStale() {
+  overviewState.stale = true;
+}
+
+function resetOverviewPanel() {
+  overviewState.loadCounter++;
+  overviewState.data = null;
+  overviewState.loaded = false;
+  overviewState.loading = false;
+  overviewState.stale = false;
+  els.overviewBody.hidden = true;
+  els.overviewBody.classList.remove('is-updating');
+  els.overviewBody.removeAttribute('aria-busy');
+  els.overviewStats.replaceChildren();
+  els.bestSellers.replaceChildren();
+  els.overviewState.replaceChildren();
+}
+
+function setOverviewPeriod(period) {
+  if (!Object.prototype.hasOwnProperty.call(STATS_PERIODS, period)) return;
+  overviewState.period = period;
+  els.overviewPeriod.querySelectorAll('[data-period]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.period === period));
+  });
+  loadOverview();
+}
+
+function buildStatCard(iconClass, value, label, sub, modifier) {
+  const card = document.createElement('div');
+  card.className = `stat-card${modifier ? ` stat-card--${modifier}` : ''}`;
+  const icon = document.createElement('i');
+  icon.className = `stat-icon ${iconClass}`;
+  icon.setAttribute('aria-hidden', 'true');
+  const valueEl = document.createElement('p');
+  valueEl.className = 'stat-value';
+  valueEl.textContent = value;
+  const labelEl = document.createElement('p');
+  labelEl.className = 'stat-label';
+  labelEl.textContent = label;
+  card.append(icon, valueEl, labelEl);
+  if (sub) {
+    const subEl = document.createElement('p');
+    subEl.className = 'stat-sub';
+    subEl.textContent = sub;
+    card.append(subEl);
+  }
+  return card;
+}
+
+function plural(n, word) {
+  return `${priceFormatter.format(n)} ${word}${n === 1 ? '' : 's'}`;
+}
+
+function renderOverview() {
+  const { counts, sales, bestSellers } = overviewState.data;
+  const periodText = STATS_PERIODS[overviewState.period];
+
+  els.overviewStats.replaceChildren(
+    buildStatCard('bi bi-cash-coin', formatNaira(sales.revenue), `Completed sales, ${periodText}`,
+      `${plural(sales.completedOrders, 'completed order')} from ${plural(sales.requests, 'request')}`, 'revenue'),
+    buildStatCard('bi bi-box-seam', priceFormatter.format(counts.products), 'Products'),
+    buildStatCard('bi bi-exclamation-octagon', priceFormatter.format(counts.outOfStock), 'Out of stock',
+      '', counts.outOfStock > 0 ? 'warning' : ''),
+    buildStatCard('bi bi-hourglass-split', priceFormatter.format(counts.openOrders), 'Open requests',
+      '', counts.openOrders > 0 ? 'attention' : ''),
+    buildStatCard('bi bi-envelope', priceFormatter.format(counts.unreadMessages), 'Unread messages',
+      '', counts.unreadMessages > 0 ? 'attention' : '')
+  );
+
+  els.bestSellersHint.textContent = overviewState.period === 'all'
+    ? 'All order requests. Ranked by completed quantity, then by requests.'
+    : `Order requests from ${periodText}. Ranked by completed quantity, then by requests.`;
+
+  if (bestSellers.length === 0) {
+    els.bestSellers.replaceChildren(buildPlaceholder('bi bi-trophy', 'No order requests yet',
+      overviewState.period === 'all'
+        ? 'Best sellers show here once customers tap Order on WhatsApp.'
+        : `No customer tapped Order on WhatsApp in ${periodText}.`));
+  } else {
+    els.bestSellers.replaceChildren(buildBestSellers(bestSellers));
+  }
+  els.overviewBody.hidden = false;
+}
+
+function buildBestSellers(list) {
+  const max = Math.max(...list.map((item) => item.completedQuantity));
+  const ol = document.createElement('ol');
+  ol.className = 'best-sellers';
+  list.forEach((item, index) => {
+    const li = document.createElement('li');
+    li.className = 'bs-item';
+
+    const rank = document.createElement('span');
+    rank.className = 'bs-rank';
+    rank.setAttribute('aria-hidden', 'true');
+    rank.textContent = String(index + 1);
+
+    const main = document.createElement('div');
+    main.className = 'bs-main';
+    const name = document.createElement('p');
+    name.className = 'bs-name';
+    name.textContent = item.name;
+    if (!item.exists) {
+      const gone = document.createElement('span');
+      gone.className = 'bs-gone';
+      gone.textContent = ' (deleted)';
+      name.append(gone);
+    }
+
+    // Simple CSS bar: completed quantity relative to the top seller.
+    const bar = document.createElement('div');
+    bar.className = 'bs-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('span');
+    fill.className = 'bs-bar-fill';
+    const percent = max > 0 ? (item.completedQuantity / max) * 100 : 0;
+    fill.style.width = `${item.completedQuantity > 0 ? Math.max(2, percent) : 0}%`;
+    bar.append(fill);
+
+    const meta = document.createElement('p');
+    meta.className = 'bs-meta';
+    meta.textContent = `${priceFormatter.format(item.completedQuantity)} sold · ${formatNaira(item.completedRevenue)} · ${plural(item.requests, 'request')}`;
+
+    main.append(name, bar, meta);
+    li.append(rank, main);
+    ol.append(li);
+  });
+  return ol;
+}
+
+function initOverview() {
+  els.overviewRefreshBtn.addEventListener('click', loadOverview);
+  els.overviewPeriod.addEventListener('click', (event) => {
+    // A newer request replaces one still running (loadCounter ignores the older answer).
+    const button = event.target.closest('[data-period]');
+    if (button && els.overviewPeriod.contains(button)) setOverviewPeriod(button.dataset.period);
+  });
+}
+
 // --- Start ----------------------------------------------------------------------
 
 function initAdmin() {
@@ -1406,6 +2077,8 @@ function initAdmin() {
   els.adminTabs.addEventListener('click', handleTabClick);
   els.adminTabs.addEventListener('keydown', handleTabKeydown);
   initProducts();
+  initOrders();
+  initOverview();
 
   const stored = getToken();
   if (stored && !isKnownExpired(stored)) {

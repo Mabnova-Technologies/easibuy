@@ -4,8 +4,10 @@
 // CATEGORY_LABELS from js/products.js (loaded before this file).
 
 const MIN_QUANTITY = 1;
-const MAX_QUANTITY = 99;
+const MAX_QUANTITY = 99; // the server's logOrder uses the same limit (ORDER_LIMITS in apps-script/Code.gs)
+const CLIENT_REF_KEY = 'orderClientRef';
 const cart = { product: null, quantity: MIN_QUANTITY };
+let memoryClientRef = '';
 
 function getCartRoot() {
   return document.getElementById('cart-root');
@@ -188,6 +190,8 @@ function renderOrder(product) {
   whatsapp.id = 'order-whatsapp';
   whatsapp.target = '_blank';
   whatsapp.rel = 'noopener';
+  // Never preventDefault here: WhatsApp opens straight away, the log goes in the background.
+  whatsapp.addEventListener('click', logOrderRequest);
   const backHref = CATEGORY_LABELS[product.category]
     ? `index.html?category=${encodeURIComponent(product.category)}#shop` : 'index.html#shop';
   actions.append(whatsapp, createButtonLink(backHref, 'bi-arrow-left', 'Keep shopping', 'btn-brand-outline'));
@@ -210,6 +214,62 @@ function renderOrder(product) {
   card.append(media, info);
   getCartRoot().replaceChildren(card);
   setQuantity(MIN_QUANTITY);
+}
+
+// Order request log (Step 8.5) -------------------------------------------------
+// Tells the admin dashboard that someone tapped "Order on WhatsApp" (public
+// logOrder action). Fire-and-forget: it never waits, never blocks the link and
+// never throws. The server looks up the name and price itself; only the product
+// id, quantity and a random per-visit reference (to ignore repeated taps) are sent.
+
+function getOrderApiUrl() {
+  const url = typeof getApiUrl === 'function' ? getApiUrl() : '';
+  return /^https:\/\/\S+$/i.test(url) ? url : '';
+}
+
+function createClientRef() {
+  const bytes = new Uint8Array(16);
+  if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    bytes.forEach((b, i) => { bytes[i] = Math.floor(Math.random() * 256); });
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Random id kept for this browser tab (sessionStorage), or in memory if storage is blocked.
+function getClientRef() {
+  try {
+    let ref = sessionStorage.getItem(CLIENT_REF_KEY);
+    if (!ref || !/^[a-f0-9]{32}$/.test(ref)) {
+      ref = createClientRef();
+      sessionStorage.setItem(CLIENT_REF_KEY, ref);
+    }
+    return ref;
+  } catch (error) {
+    if (!memoryClientRef) memoryClientRef = createClientRef();
+    return memoryClientRef;
+  }
+}
+
+function logOrderRequest() {
+  try {
+    const apiUrl = getOrderApiUrl();
+    if (!apiUrl || !cart.product) return;
+    const body = JSON.stringify({
+      action: 'logOrder',
+      productId: cart.product.id,
+      quantity: cart.quantity,
+      clientRef: getClientRef()
+    });
+    // A string body is sent as text/plain: no CORS preflight.
+    const queued = typeof navigator.sendBeacon === 'function' && navigator.sendBeacon(apiUrl, body);
+    if (!queued && typeof fetch === 'function') {
+      fetch(apiUrl, { method: 'POST', body, keepalive: true, mode: 'no-cors' }).catch(() => {});
+    }
+  } catch (error) {
+    // Logging is a nice-to-have: WhatsApp ordering must work regardless.
+  }
 }
 
 async function loadCart() {

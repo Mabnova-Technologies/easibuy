@@ -1101,7 +1101,8 @@ main:focus { outline: none; }
     font-size: .95rem; border-bottom: 0; border-left: 4px solid transparent;
   }
   .admin-tab.is-active { border-left-color: var(--gold); }
-  .admin-content { min-width: 0; padding: var(--space-5); }
+  /* flex-shrink 1: long product names must not push wide tables past the window */
+  .admin-content { flex: 1 1 auto; min-width: 0; padding: var(--space-5); }
   .admin-content > * { max-width: 64rem; }
 }
 
@@ -1155,7 +1156,8 @@ main:focus { outline: none; }
 .admin-switch .form-check-input:disabled { cursor: progress; opacity: .6; }
 .admin-switch .form-check-label { cursor: pointer; }
 
-/* Product list: one <table>; cards on phones, a table from 768px */
+/* Product list: one <table>; cards below 1200px (the sidebar leaves too little room
+   for seven columns), a table from 1200px */
 .product-table { --bs-table-bg: transparent; margin: 0; }
 .pt-thumb { display: block; width: 56px; height: 56px; object-fit: cover; border: 2px solid var(--earth); border-radius: var(--radius-sm); background: var(--cream-deep); }
 .pt-thumb--empty { opacity: .55; }
@@ -1183,7 +1185,7 @@ main:focus { outline: none; }
 .admin-row-btn:disabled { opacity: .45; pointer-events: none; }
 .admin-row-btn--delete .admin-row-btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media (max-width: 767.98px) {
+@media (max-width: 1199.98px) {
   .product-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .product-table, .product-table tbody { display: block; }
   .product-table .pt-row {
@@ -1215,7 +1217,7 @@ main:focus { outline: none; }
   .admin-search { grid-column: auto; }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1200px) {
   .product-table {
     --bs-table-bg: #fff; border: 2px solid rgba(43, 24, 16, .15); border-radius: var(--radius);
     border-collapse: separate; border-spacing: 0; overflow: hidden;
@@ -1268,4 +1270,147 @@ main:focus { outline: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .admin-modal.fade .modal-dialog { transition: none; }
+}
+
+/* 17. Admin: Orders and Overview panels (Step 8.5) ------------------------ */
+.admin-toolbar--orders { grid-template-columns: minmax(0, 16rem) auto; justify-content: start; }
+
+/* Status badges */
+.order-badge {
+  display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .6rem; font-size: .75rem; font-weight: 600;
+  border: 1.5px solid var(--earth); border-radius: 999px; white-space: nowrap; color: var(--earth); background: #fff;
+}
+.order-badge.is-requested { color: #6B4A00; border-color: var(--gold); background: #FFF6DC; }
+.order-badge.is-completed { color: var(--green); border-color: var(--green); background: #F1F8F3; }
+.order-badge.is-cancelled { color: rgba(46, 42, 39, .8); border-color: rgba(46, 42, 39, .45); background: #F2EFEA; }
+
+/* Row buttons for orders */
+.admin-row-btn--complete { color: var(--green); border-color: rgba(31, 107, 58, .5); }
+.admin-row-btn--complete:hover, .admin-row-btn--complete:focus-visible { color: #fff; background: var(--green); border-color: var(--green); }
+.admin-row-btn--cancel { color: #9B1C1C; }
+.admin-row-btn--cancel:hover, .admin-row-btn--cancel:focus-visible { color: #fff; background: #9B1C1C; border-color: #9B1C1C; }
+
+/* Order list: same breakpoints as the product list (cards below 1200px) */
+.order-table { --bs-table-bg: transparent; margin: 0; }
+.ot-product { font-weight: 600; color: var(--earth); overflow-wrap: anywhere; }
+.ot-ref { display: block; margin-top: .1rem; font-size: .75rem; font-weight: 400; color: rgba(46, 42, 39, .7); }
+.ot-date { font-size: .85rem; color: rgba(46, 42, 39, .85); white-space: nowrap; }
+.ot-total { font-weight: 600; white-space: nowrap; }
+.ot-actions { white-space: nowrap; }
+.ot-row.is-cancelled .ot-product, .ot-row.is-cancelled .ot-total { color: rgba(46, 42, 39, .6); }
+.ot-row.is-cancelled .ot-total { text-decoration: line-through; }
+
+@media (max-width: 1199.98px) {
+  .order-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .order-table, .order-table tbody { display: block; }
+  .order-table .ot-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    grid-template-areas:
+      "product product"
+      "date    status"
+      "qty     total"
+      "actions actions";
+    gap: .35rem .75rem; margin-bottom: var(--space-2); padding: .85rem;
+    background: #fff; border: 2px solid rgba(43, 24, 16, .15); border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+  .order-table .ot-row > * { padding: 0; border: 0; background: none; box-shadow: none; }
+  .ot-product { grid-area: product; }
+  .ot-date { grid-area: date; }
+  .ot-status { grid-area: status; text-align: right; }
+  .ot-qty { grid-area: qty; font-size: .9rem; }
+  .ot-total { grid-area: total; text-align: right; }
+  .ot-actions { grid-area: actions; display: flex; justify-content: flex-end; gap: .4rem; }
+  .order-table .ot-row > .ot-actions { padding-top: .5rem; border-top: 1px solid rgba(43, 24, 16, .12); }
+  .ot-actions .admin-row-btn + .admin-row-btn { margin-left: 0; }
+  .ot-row.is-requested { border-color: rgba(228, 161, 27, .55); }
+  .ot-label { color: rgba(46, 42, 39, .7); }
+}
+
+@media (min-width: 1200px) {
+  .order-table {
+    --bs-table-bg: #fff; border: 2px solid rgba(43, 24, 16, .15); border-radius: var(--radius);
+    border-collapse: separate; border-spacing: 0; overflow: hidden;
+  }
+  .order-table thead th {
+    padding: .7rem .75rem; font-size: .75rem; letter-spacing: .05em; text-transform: uppercase;
+    color: var(--cream); background: var(--earth); border-bottom: 0;
+  }
+  .order-table td, .order-table tbody th { padding: .6rem .75rem; vertical-align: middle; border-bottom: 1px solid rgba(43, 24, 16, .1); }
+  .order-table tbody tr:last-child > * { border-bottom: 0; }
+  .ot-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ot-qty { text-align: center; }
+  .order-table .ot-date { min-width: 6.5rem; white-space: normal; }
+  .ot-actions { text-align: right; }
+}
+
+/* Product and order cards: two per row from 768px until the tables return at 1200px */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .product-table tbody, .order-table tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .product-table .pt-row, .order-table .ot-row { margin-bottom: 0; }
+}
+
+.complete-product { margin-bottom: var(--space-2); font-weight: 600; color: var(--earth); overflow-wrap: anywhere; }
+
+/* Overview: period switch */
+.period-switch {
+  display: inline-flex; margin-bottom: var(--space-3); padding: .25rem; gap: .25rem;
+  background: #fff; border: 2px solid rgba(43, 24, 16, .2); border-radius: 999px;
+}
+.period-btn {
+  min-height: 40px; padding: .35rem .95rem; font: 600 .85rem var(--font-body); color: var(--earth);
+  background: transparent; border: 0; border-radius: 999px; cursor: pointer;
+  transition: background-color .2s var(--ease), color .2s var(--ease);
+}
+.period-btn:hover { background: var(--cream-deep); }
+.period-btn[aria-pressed="true"] { color: var(--cream); background: var(--earth); }
+.period-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* Overview: stat cards (2 columns on phones, revenue full width) */
+.overview-body { transition: opacity .2s var(--ease); }
+.overview-body.is-updating { opacity: .55; }
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-4); }
+.stat-card {
+  position: relative; padding: .9rem 1rem; background: #fff;
+  border: 2px solid rgba(43, 24, 16, .15); border-left: 5px solid var(--indigo); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+.stat-card p { margin: 0; }
+.stat-icon { position: absolute; top: .75rem; right: .85rem; font-size: 1.2rem; color: rgba(43, 24, 16, .35); }
+.stat-value { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; line-height: 1.2; color: var(--earth); overflow-wrap: anywhere; }
+.stat-label { font-size: .8rem; font-weight: 600; color: rgba(46, 42, 39, .8); }
+.stat-sub { margin-top: .2rem !important; font-size: .8rem; color: rgba(46, 42, 39, .75); }
+.stat-card--warning { border-left-color: var(--terracotta); }
+.stat-card--warning .stat-value { color: var(--terracotta-dark); }
+.stat-card--attention { border-left-color: var(--gold); }
+.stat-card--revenue { grid-column: 1 / -1; color: var(--cream); background: var(--earth); border-color: var(--earth); border-left-color: var(--gold); }
+.stat-card--revenue .stat-value { font-size: 2rem; color: var(--gold); }
+.stat-card--revenue .stat-label, .stat-card--revenue .stat-sub { color: rgba(251, 244, 230, .85); }
+.stat-card--revenue .stat-icon { color: rgba(228, 161, 27, .6); }
+
+/* Overview: best sellers with a simple CSS bar */
+.overview-subtitle { margin-bottom: .25rem; font-size: 1.25rem; }
+.best-sellers { margin: 0; padding: 0; list-style: none; }
+.bs-item {
+  display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .75rem; align-items: start;
+  margin-bottom: var(--space-2); padding: .8rem .9rem; background: #fff;
+  border: 2px solid rgba(43, 24, 16, .12); border-radius: var(--radius-sm);
+}
+.bs-rank {
+  display: grid; place-items: center; width: 2rem; height: 2rem; font-weight: 700; font-size: .9rem;
+  color: var(--earth); background: var(--cream-deep); border-radius: 50%;
+}
+.bs-item:first-child .bs-rank { color: var(--earth); background: var(--gold); }
+.bs-main p { margin: 0; }
+.bs-name { font-weight: 600; color: var(--earth); overflow-wrap: anywhere; }
+.bs-gone { font-size: .8rem; font-weight: 400; color: rgba(46, 42, 39, .7); }
+.bs-bar { height: 10px; margin: .4rem 0; overflow: hidden; background: var(--cream-deep); border-radius: 999px; }
+.bs-bar-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--terracotta), var(--gold)); border-radius: inherit; }
+.bs-meta { font-size: .8rem; color: rgba(46, 42, 39, .8); }
+
+@media (min-width: 768px) {
+  .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overview-body, .period-btn { transition: none; }
 }
