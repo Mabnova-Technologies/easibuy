@@ -226,12 +226,146 @@
         </section>
 
         <section class="admin-panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="-1" hidden>
-          <h2 class="admin-panel-title">Settings</h2>
-          <div class="admin-placeholder">
-            <i class="bi bi-gear" aria-hidden="true"></i>
-            <p class="admin-placeholder-title">Coming in Step 8.7</p>
-            <p class="mb-0">Business name, logo, WhatsApp number, contact details and social links.</p>
+          <div class="admin-panel-head">
+            <h2 class="admin-panel-title">Settings</h2>
+            <button type="button" class="admin-icon-btn" id="settings-refresh-btn" aria-label="Reload the settings" title="Reload">
+              <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+            </button>
           </div>
+          <p class="admin-note">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            These details show on every page of the website. Leave a box empty to use the website's built-in value, shown in grey.
+          </p>
+
+          <!-- Loading and error states (built by js/admin.js) -->
+          <div class="admin-state" id="settings-state" aria-live="polite"></div>
+
+          <!-- Business settings (Step 8.7). Rules match SETTING_RULES in apps-script/Code.gs. -->
+          <form class="settings-form" id="settings-form" novalidate hidden>
+            <fieldset class="settings-group">
+              <legend class="settings-legend"><i class="bi bi-shop" aria-hidden="true"></i> Business</legend>
+              <div class="settings-business">
+                <div class="settings-business-fields">
+                  <div class="mb-3">
+                    <label class="form-label" for="setting-business-name">Business name</label>
+                    <input type="text" class="form-control" id="setting-business-name" data-setting="businessName" maxlength="80" autocomplete="organization" required aria-describedby="setting-business-name-hint setting-business-name-error">
+                    <div class="form-text" id="setting-business-name-hint">Required. Shown in the menu bar, the footer and WhatsApp messages.</div>
+                    <div class="invalid-feedback d-block" id="setting-business-name-error" hidden></div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label" for="setting-tagline">Tagline <span class="form-optional">(optional)</span></label>
+                    <input type="text" class="form-control" id="setting-tagline" data-setting="tagline" maxlength="150" autocomplete="off" aria-describedby="setting-tagline-hint setting-tagline-error">
+                    <div class="form-text" id="setting-tagline-hint">Short line under the name. Empty = website default.</div>
+                    <div class="invalid-feedback d-block" id="setting-tagline-error" hidden></div>
+                  </div>
+                </div>
+
+                <div class="settings-logo">
+                  <p class="form-label mb-2">Logo <span class="form-optional">(optional)</span></p>
+                  <div class="logo-preview-row">
+                    <div class="logo-preview" id="logo-preview">
+                      <img id="logo-preview-img" alt="Logo preview" hidden>
+                      <span class="logo-preview-empty" id="logo-preview-empty" aria-hidden="true"><i class="bi bi-diamond-fill"></i></span>
+                    </div>
+                    <div class="logo-actions">
+                      <input type="file" class="visually-hidden" id="logo-file" accept="image/*" tabindex="-1" aria-hidden="true">
+                      <button type="button" class="btn-brand btn-brand-outline admin-small-btn" id="logo-upload-btn">
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+                        <i class="bi bi-upload" aria-hidden="true"></i>
+                        <span class="btn-label">Upload logo</span>
+                      </button>
+                      <button type="button" class="btn-brand btn-brand-outline admin-small-btn" id="logo-remove-btn">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i> Remove
+                      </button>
+                    </div>
+                  </div>
+                  <p class="image-upload-status" id="logo-upload-status" role="status" aria-live="polite"></p>
+                  <label class="form-label" for="setting-logo-url">Or paste a logo link</label>
+                  <input type="text" class="form-control" id="setting-logo-url" data-setting="logoUrl" inputmode="url" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://... or images/..." aria-describedby="setting-logo-url-hint setting-logo-url-error">
+                  <div class="form-text" id="setting-logo-url-hint">A square picture works best. Empty = the diamond icon.</div>
+                  <div class="invalid-feedback d-block" id="setting-logo-url-error" hidden></div>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="settings-group">
+              <legend class="settings-legend"><i class="bi bi-telephone" aria-hidden="true"></i> Contact</legend>
+              <p class="admin-hint">Empty = website default (shown in grey).</p>
+              <div class="row g-3">
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="setting-whatsapp">WhatsApp number</label>
+                  <input type="text" class="form-control" id="setting-whatsapp" data-setting="whatsappNumber" inputmode="tel" maxlength="30" autocomplete="off" aria-describedby="setting-whatsapp-hint setting-whatsapp-error">
+                  <div class="form-text" id="setting-whatsapp-hint">Customers' orders go here. You can type 0801 234 5678 or +234 801 234 5678; it is saved as 2348012345678.</div>
+                  <div class="invalid-feedback d-block" id="setting-whatsapp-error" hidden></div>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="setting-phone">Phone number (as shown)</label>
+                  <input type="text" class="form-control" id="setting-phone" data-setting="phoneDisplay" inputmode="tel" maxlength="25" autocomplete="off" aria-describedby="setting-phone-hint setting-phone-error">
+                  <div class="form-text" id="setting-phone-hint">Shown on the site and used for "Call us". Digits, spaces, ( ) - and a + at the start.</div>
+                  <div class="invalid-feedback d-block" id="setting-phone-error" hidden></div>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="setting-email">Email</label>
+                  <input type="email" class="form-control" id="setting-email" data-setting="email" maxlength="254" autocomplete="off" spellcheck="false" aria-describedby="setting-email-error">
+                  <div class="invalid-feedback d-block" id="setting-email-error" hidden></div>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="setting-city">City</label>
+                  <input type="text" class="form-control" id="setting-city" data-setting="city" maxlength="60" autocomplete="off" aria-describedby="setting-city-error">
+                  <div class="invalid-feedback d-block" id="setting-city-error" hidden></div>
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="setting-address">Address</label>
+                  <input type="text" class="form-control" id="setting-address" data-setting="address" maxlength="150" autocomplete="off" aria-describedby="setting-address-error">
+                  <div class="invalid-feedback d-block" id="setting-address-error" hidden></div>
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="setting-hours">Opening hours</label>
+                  <input type="text" class="form-control" id="setting-hours" data-setting="hours" maxlength="150" autocomplete="off" aria-describedby="setting-hours-error">
+                  <div class="invalid-feedback d-block" id="setting-hours-error" hidden></div>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="settings-group">
+              <legend class="settings-legend"><i class="bi bi-share" aria-hidden="true"></i> Social links</legend>
+              <p class="admin-hint">Icons in the website footer. Use the full link starting with https://. Leave a box empty to hide that icon.</p>
+              <div class="row g-3">
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="setting-facebook"><i class="bi bi-facebook" aria-hidden="true"></i> Facebook</label>
+                  <input type="url" class="form-control" id="setting-facebook" data-setting="facebookUrl" inputmode="url" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://facebook.com/yourshop" aria-describedby="setting-facebook-error">
+                  <div class="invalid-feedback d-block" id="setting-facebook-error" hidden></div>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="setting-instagram"><i class="bi bi-instagram" aria-hidden="true"></i> Instagram</label>
+                  <input type="url" class="form-control" id="setting-instagram" data-setting="instagramUrl" inputmode="url" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://instagram.com/yourshop" aria-describedby="setting-instagram-error">
+                  <div class="invalid-feedback d-block" id="setting-instagram-error" hidden></div>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="setting-tiktok"><i class="bi bi-tiktok" aria-hidden="true"></i> TikTok</label>
+                  <input type="url" class="form-control" id="setting-tiktok" data-setting="tiktokUrl" inputmode="url" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://tiktok.com/@yourshop" aria-describedby="setting-tiktok-error">
+                  <div class="invalid-feedback d-block" id="setting-tiktok-error" hidden></div>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label class="form-label" for="setting-x"><i class="bi bi-twitter-x" aria-hidden="true"></i> X (Twitter)</label>
+                  <input type="url" class="form-control" id="setting-x" data-setting="xUrl" inputmode="url" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://x.com/yourshop" aria-describedby="setting-x-error">
+                  <div class="invalid-feedback d-block" id="setting-x-error" hidden></div>
+                </div>
+              </div>
+            </fieldset>
+
+            <!-- Save bar: sticks to the bottom of the screen while the form is long -->
+            <div class="settings-actions">
+              <div class="admin-alert" id="settings-feedback" role="status" aria-live="polite" hidden></div>
+              <div class="settings-actions-row">
+                <p class="settings-dirty" id="settings-dirty" aria-live="polite"></p>
+                <button type="submit" class="btn-brand admin-small-btn" id="settings-save-btn">
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+                  <span class="btn-label">Save settings</span>
+                </button>
+              </div>
+            </div>
+          </form>
         </section>
       </div>
     </div>

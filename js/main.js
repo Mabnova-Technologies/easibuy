@@ -51,6 +51,14 @@ function isHttpsUrl(value) {
   return typeof value === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(value);
 }
 
+// Logo: an https:// link or a picture on this site under images/ (same rule
+// as the admin Settings tab and isImageRef_ in apps-script/Code.gs).
+function isLogoSrc(value) {
+  if (isHttpsUrl(value)) return true;
+  return typeof value === 'string' && /^images\/[a-z0-9_\-./]+$/i.test(value) &&
+    !value.includes('..') && !value.includes('//');
+}
+
 function cleanSetting(value) {
   if (typeof value !== 'string' && typeof value !== 'number') return '';
   const text = String(value).trim();
@@ -81,7 +89,7 @@ function mergeCatalogSettings(settings) {
     c.phoneLink = toPhoneLink(c.phoneDisplay) || `+${c.whatsappNumber}`;
   }
   const logo = cleanSetting(settings.logoUrl);
-  if (isHttpsUrl(logo)) c.logoUrl = logo;
+  if (isLogoSrc(logo)) c.logoUrl = logo;
   // Once the Sheet answers it decides the social links: empty or invalid = hidden.
   SOCIAL_SETTING_KEYS.forEach((key) => {
     const value = cleanSetting(settings[key]);
@@ -198,6 +206,7 @@ const FOOTER_HTML = `
         <li><a href="#" data-social="facebookUrl" aria-label="Facebook"><i class="bi bi-facebook" aria-hidden="true"></i></a></li>
         <li><a href="#" data-social="instagramUrl" aria-label="Instagram"><i class="bi bi-instagram" aria-hidden="true"></i></a></li>
         <li><a href="#" data-social="tiktokUrl" aria-label="TikTok"><i class="bi bi-tiktok" aria-hidden="true"></i></a></li>
+        <li><a href="#" data-social="xUrl" aria-label="X (Twitter)"><i class="bi bi-twitter-x" aria-hidden="true"></i></a></li>
       </ul>
     </div>
     <div class="col-12 col-sm-6 col-lg-3 offset-lg-1">
@@ -272,10 +281,10 @@ function fillSiteText(root) {
   });
 }
 
-// Optional logo (https:// only) replaces the diamond icon in the navbar and footer brand.
+// Optional logo (https:// or images/...) replaces the diamond icon in the navbar and footer brand.
 function renderLogos() {
   const url = typeof SITE_CONFIG !== 'undefined' ? SITE_CONFIG.logoUrl : '';
-  if (!isHttpsUrl(url)) return;
+  if (!isLogoSrc(url)) return;
   document.querySelectorAll('.site-brand .brand-mark, .footer-brand .brand-mark').forEach((mark) => {
     const current = mark.querySelector('.brand-logo');
     if (current && current.getAttribute('src') === url) return;

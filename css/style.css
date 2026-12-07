@@ -1468,3 +1468,49 @@ main:focus { outline: none; }
 @media (min-width: 576px) {
   .msg-replies { display: flex; flex-wrap: wrap; }
 }
+
+/* 19. Admin: Settings panel (Step 8.7) ------------------------------------ */
+/* Three groups (Business, Contact, Social links) as cards; the Save bar sticks
+   to the bottom of the screen so it is always one tap away on a phone. */
+.settings-form { max-width: 52rem; }
+.settings-group {
+  min-width: 0; margin: 0 0 var(--space-4); padding: var(--space-3);
+  background: #fff; border: 2px solid rgba(43, 24, 16, .15); border-radius: var(--radius); box-shadow: var(--shadow-sm);
+}
+.settings-legend {
+  display: flex; align-items: center; gap: .5rem; margin-bottom: var(--space-3); padding-bottom: .4rem;
+  font: 700 1.2rem var(--font-display); color: var(--earth); border-bottom: 3px solid var(--gold);
+}
+.settings-legend .bi { font-size: 1.05rem; color: var(--terracotta); }
+.settings-group .form-label { font-weight: 600; color: var(--earth); }
+.settings-group .form-label .bi { margin-right: .2rem; color: var(--terracotta); }
+.settings-group .form-control { min-height: 44px; }
+.settings-group .form-control::placeholder { color: rgba(46, 42, 39, .5); }
+.settings-group .admin-hint { margin-bottom: var(--space-3); }
+.settings-group .form-text { overflow-wrap: anywhere; }
+.settings-group:disabled { opacity: .75; }
+
+.settings-business { display: grid; gap: var(--space-2); }
+.logo-preview-row { display: flex; align-items: center; gap: var(--space-3); margin-bottom: .25rem; }
+.logo-preview {
+  flex: none; display: grid; place-items: center; width: 96px; height: 96px; overflow: hidden;
+  background: var(--cream-deep); border: 2px solid var(--earth); border-radius: 999px 999px 16px 16px; /* arch, like the brand mark */
+}
+.logo-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.logo-preview-empty { display: grid; place-items: center; width: 100%; height: 100%; font-size: 2rem; color: var(--gold); background: var(--earth); }
+.logo-actions { display: flex; flex-direction: column; gap: var(--space-2); flex: 1 1 auto; min-width: 0; }
+.logo-actions .btn-brand { justify-content: center; }
+
+.settings-actions {
+  position: sticky; bottom: .5rem; z-index: 5; padding: .6rem .75rem;
+  background: var(--cream); border: 2px solid var(--earth); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg);
+}
+.settings-actions .admin-alert { margin-bottom: .6rem; }
+.settings-actions-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.settings-dirty { flex: 1 1 auto; margin: 0; font-size: .85rem; font-weight: 600; color: var(--terracotta-dark); }
+.settings-actions-row .btn-brand { flex: none; }
+
+@media (min-width: 768px) {
+  .settings-group { padding: var(--space-4); }
+  .settings-business { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+}

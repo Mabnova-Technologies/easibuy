@@ -23,6 +23,7 @@ let gsiFailed = false;
 let currentScreen = 'loading'; // loading | setup | signin | checking | dashboard
 let verifyCounter = 0;      // ignores answers to an older sign-in attempt
 let expiryTimer = null;
+let sheetBusinessName = '';  // from getSettings (Step 8.7); '' = use js/config.js
 const els = {};
 
 // Error with a message that is safe to show and a code (server codes + NETWORK, TIMEOUT).
@@ -43,7 +44,7 @@ function getAdminConfig() {
   return {
     apiUrl: /^https:\/\/\S+$/i.test(apiUrl) ? apiUrl : '',
     clientId,
-    businessName: typeof c.businessName === 'string' ? c.businessName : ''
+    businessName: sheetBusinessName || (typeof c.businessName === 'string' ? c.businessName : '')
   };
 }
 
@@ -191,7 +192,11 @@ function cacheElements() {
     'message-list', 'message-modal', 'message-error', 'message-from', 'message-email-row', 'message-email',
     'message-phone-row', 'message-phone', 'message-date', 'message-body', 'message-reply-email',
     'message-reply-whatsapp', 'message-no-reply', 'message-read-btn', 'message-delete-btn',
-    'message-delete-modal', 'message-delete-error', 'message-delete-name', 'message-delete-confirm-btn'
+    'message-delete-modal', 'message-delete-error', 'message-delete-name', 'message-delete-confirm-btn',
+    // Settings panel (Step 8.7)
+    'settings-refresh-btn', 'settings-state', 'settings-form', 'settings-feedback', 'settings-dirty',
+    'settings-save-btn', 'logo-preview-img', 'logo-preview-empty', 'logo-file', 'logo-upload-btn',
+    'logo-remove-btn', 'logo-upload-status', 'setting-logo-url'
   ].forEach((id) => {
     els[id.replace(/-([a-z])/g, (m, ch) => ch.toUpperCase())] = document.getElementById(id);
   });
@@ -287,6 +292,7 @@ function showDashboard(email) {
   els.adminAccount.hidden = false;
   els.dashboard.hidden = false;
   activateTab(getTabFromHash(), false);
+  ensureSettingsLoaded(); // business name for the header (and the Settings tab)
   scheduleExpiryWarning();
   els.mainContent.focus();
 }
@@ -352,6 +358,7 @@ function endSession(code, serverMessage, email) {
   resetOrdersPanel();
   resetOverviewPanel();
   resetMessagesPanel();
+  resetSettingsPanel();
   showSignInScreen();
   if (code === 'FORBIDDEN') {
     showMessage('denied', 'Access denied',
@@ -365,6 +372,7 @@ function endSession(code, serverMessage, email) {
 }
 
 function signOut() {
+  if (!confirmDiscardSettings()) return;
   if (gsiReady) window.google.accounts.id.disableAutoSelect();
   endSession('SIGNED_OUT');
 }
@@ -474,11 +482,23 @@ function activateTab(name, focusTab) {
   else if (name === 'orders') ensureOrdersLoaded();
   else if (name === 'overview') ensureOverviewLoaded();
   else if (name === 'messages') ensureMessagesLoaded();
+  else if (name === 'settings') ensureSettingsLoaded();
+}
+
+function getActiveTabName() {
+  const tab = els.adminTabs.querySelector('[role="tab"][aria-selected="true"]');
+  return tab ? tab.dataset.tab : '';
+}
+
+// Tab clicks and arrow keys: leaving Settings with unsaved changes asks first.
+function requestTab(name, focusTab) {
+  if (getActiveTabName() === 'settings' && name !== 'settings' && !confirmDiscardSettings()) return;
+  activateTab(name, focusTab);
 }
 
 function handleTabClick(event) {
   const tab = event.target.closest('[role="tab"]');
-  if (tab) activateTab(tab.dataset.tab, false);
+  if (tab) requestTab(tab.dataset.tab, false);
 }
 
 // Arrow keys move between tabs (works for the mobile row and the desktop sidebar).
@@ -493,7 +513,7 @@ function handleTabKeydown(event) {
   else if (event.key === 'End') next = tabs.length - 1;
   if (next === null) return;
   event.preventDefault();
-  activateTab(tabs[next].dataset.tab, true);
+  requestTab(tabs[next].dataset.tab, true);
 }
 
 // --- Products panel (Step 8.4) ----------------------------------------------------
@@ -910,8 +930,9 @@ function clearProductFilters() {
 
 // --- Feedback line above the list ---
 
-// Shared by the Products and Orders panels. type: 'success' | 'error'. Text only.
-function showFeedback(box, type, text) {
+// Shared by every panel. type: 'success' | 'error' | 'warning'. Text only.
+// Success messages hide after a few seconds unless keep is true.
+function showFeedback(box, type, text, keep = false) {
   clearTimeout(feedbackTimers.get(box));
   box.replaceChildren();
   box.className = `admin-alert admin-alert--${type} admin-feedback`;
@@ -925,7 +946,7 @@ function showFeedback(box, type, text) {
   close.addEventListener('click', () => hideFeedback(box));
   box.append(p, close);
   box.hidden = false;
-  if (type === 'success') feedbackTimers.set(box, setTimeout(() => hideFeedback(box), FEEDBACK_HIDE_MS));
+  if (type === 'success' && !keep) feedbackTimers.set(box, setTimeout(() => hideFeedback(box), FEEDBACK_HIDE_MS));
 }
 
 function hideFeedback(box) {
@@ -1234,14 +1255,14 @@ function canvasToBlob(canvas, type, quality) {
   });
 }
 
-// Shrinks to IMAGE_MAX_SIDE on the long side and returns a WebP blob
+// Shrinks to maxSide on the long side and returns a WebP blob
 // (JPEG on browsers that cannot make WebP).
-async function resizeImage(file) {
+async function resizeImage(file, maxSide = IMAGE_MAX_SIDE) {
   const img = await loadImageElement(file);
   const width = img.naturalWidth;
   const height = img.naturalHeight;
   if (!width || !height) throw new Error('This photo could not be opened. Please try another one.');
-  const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(width, height));
+  const scale = Math.min(1, maxSide / Math.max(width, height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
@@ -1281,40 +1302,54 @@ function blobToBase64(blob) {
   });
 }
 
-function buildUploadName(originalName, type) {
-  const base = String(originalName || 'product').replace(/\.[^.]*$/, '') || 'product';
+function buildUploadName(originalName, type, fallback = 'product') {
+  const base = String(originalName || fallback).replace(/\.[^.]*$/, '') || fallback;
   return `${base}.${type === 'image/webp' ? 'webp' : 'jpg'}`;
+}
+
+// Shared by product photos and the logo (Settings): '' if the file can be used.
+function pictureFileProblem(file) {
+  if (file.type && !file.type.startsWith('image/')) return 'Please pick a photo (JPG, PNG or WebP).';
+  if (file.size > IMAGE_MAX_SOURCE_BYTES) return 'This photo is too big (over 30 MB). Please pick a smaller one.';
+  return '';
+}
+
+// Shared by product photos and the logo: resizes on a canvas, sends it to
+// uploadImage and returns the public picture link. Returns '' if isCurrent()
+// turns false on the way (form closed, newer upload). Throws on errors.
+async function uploadPicture(file, { maxSide = IMAGE_MAX_SIDE, fallbackName = 'product', onProgress, isCurrent }) {
+  const blob = await resizeImage(file, maxSide);
+  if (!isCurrent()) return '';
+  onProgress(`Uploading photo (${Math.max(1, Math.round(blob.size / 1024))} KB)...`);
+  const base64 = await blobToBase64(blob);
+  const data = await api('uploadImage', {
+    fileName: buildUploadName(file.name, blob.type, fallbackName),
+    mimeType: blob.type,
+    base64
+  }, { timeoutMs: UPLOAD_TIMEOUT_MS });
+  if (!isCurrent()) return '';
+  const url = data && typeof data.url === 'string' ? safeImageSrc(data.url) : '';
+  if (!url) throw new AdminApiError('The upload did not return a usable photo link.', 'SERVER_ERROR');
+  return url;
 }
 
 async function handleImageFile() {
   const file = els.imageFile.files && els.imageFile.files[0];
   els.imageFile.value = ''; // lets the same file be picked again
   if (!file || productState.uploading) return;
-  if (file.type && !file.type.startsWith('image/')) {
-    setUploadStatus('error', 'Please pick a photo (JPG, PNG or WebP).');
-    return;
-  }
-  if (file.size > IMAGE_MAX_SOURCE_BYTES) {
-    setUploadStatus('error', 'This photo is too big (over 30 MB). Please pick a smaller one.');
+  const problem = pictureFileProblem(file);
+  if (problem) {
+    setUploadStatus('error', problem);
     return;
   }
 
   const attempt = ++productState.uploadCounter;
+  const isCurrent = () => attempt === productState.uploadCounter;
   setUploading(true);
   setUploadStatus('info', 'Preparing photo...');
   try {
-    const blob = await resizeImage(file);
-    if (attempt !== productState.uploadCounter) return;
-    setUploadStatus('info', `Uploading photo (${Math.max(1, Math.round(blob.size / 1024))} KB)...`);
-    const base64 = await blobToBase64(blob);
-    const data = await api('uploadImage', {
-      fileName: buildUploadName(file.name, blob.type),
-      mimeType: blob.type,
-      base64
-    }, { timeoutMs: UPLOAD_TIMEOUT_MS });
-    if (attempt !== productState.uploadCounter) return;
-    const url = data && typeof data.url === 'string' ? safeImageSrc(data.url) : '';
-    if (!url) throw new AdminApiError('The upload did not return a usable photo link.', 'SERVER_ERROR');
+    const url = await uploadPicture(file, { onProgress: (text) => setUploadStatus('info', text), isCurrent });
+    if (!url || !isCurrent()) return;
     els.productImage.value = url;
     showFieldError('image', '');
     updateImagePreview();
@@ -2536,6 +2571,442 @@ function initMessages() {
   });
 }
 
+// --- Settings panel (Step 8.7) ------------------------------------------------------
+// Business details for the public site (getSettings / saveSettings). Rules and
+// wording match SETTING_RULES / validateSetting_ in apps-script/Code.gs; the
+// server checks everything again. Empty = the js/config.js default, which the
+// placeholders show (social links: empty = icon hidden).
+
+const SETTING_FIELDS = {
+  businessName: { label: 'Business name', max: 80, required: true },
+  tagline: { label: 'Tagline', max: 150 },
+  logoUrl: { label: 'Logo', max: 300, type: 'image' },
+  whatsappNumber: { label: 'WhatsApp number', max: 30, type: 'whatsapp' },
+  phoneDisplay: { label: 'Phone number', max: 25, type: 'phone' },
+  email: { label: 'Email', max: 254, type: 'email' },
+  address: { label: 'Address', max: 150 },
+  city: { label: 'City', max: 60 },
+  hours: { label: 'Opening hours', max: 150 },
+  facebookUrl: { label: 'Facebook link', max: 300, type: 'social', hosts: ['facebook.com', 'fb.com'] },
+  instagramUrl: { label: 'Instagram link', max: 300, type: 'social', hosts: ['instagram.com'] },
+  tiktokUrl: { label: 'TikTok link', max: 300, type: 'social', hosts: ['tiktok.com'] },
+  xUrl: { label: 'X (Twitter) link', max: 300, type: 'social', hosts: ['x.com', 'twitter.com'] }
+};
+const SETTING_KEYS = Object.keys(SETTING_FIELDS);
+const SETTING_WHATSAPP_PATTERN = /^[1-9][0-9]{9,14}$/;
+const SETTING_PHONE_PATTERN = /^\+?[0-9 ()-]+$/;
+const SETTING_EMAIL_PATTERN = /^[A-Za-z0-9._+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,63}$/;
+const LOGO_MAX_SIDE = 512;   // px: logos show at 42px, so this is plenty (and sharp on retina)
+const SETTINGS_SAVED_TEXT = 'Saved. The website shows the changes within about 5 minutes, on a new visit ' +
+  '(a browser tab that is already open keeps the old details until it is closed).';
+
+const settingsState = {
+  values: null,           // last loaded / saved values from the Sheet
+  baseline: null,         // what the form showed after loading / saving (for the dirty flag)
+  loaded: false,
+  loading: false,
+  loadCounter: 0,
+  saving: false,
+  uploading: false,
+  uploadCounter: 0,
+  dirty: false
+};
+let logoPreviewTimer = null;
+
+function settingInput(key) {
+  return els.settingsForm.querySelector(`[data-setting="${key}"]`);
+}
+
+function settingError(key) {
+  return document.getElementById(`${settingInput(key).id}-error`);
+}
+
+// Server answer -> every key as text ('' if missing).
+function normalizeSettings(value) {
+  const raw = value && typeof value === 'object' ? value : {};
+  const settings = {};
+  SETTING_KEYS.forEach((key) => {
+    const v = raw[key];
+    settings[key] = typeof v === 'string' ? v.trim() : (typeof v === 'number' ? String(v) : '');
+  });
+  return settings;
+}
+
+// js/config.js value for a key (the website default).
+function settingDefault(key) {
+  const c = typeof SITE_CONFIG !== 'undefined' ? SITE_CONFIG : {};
+  return typeof c[key] === 'string' ? c[key] : '';
+}
+
+function fillSettingPlaceholders() {
+  SETTING_KEYS.forEach((key) => {
+    const type = SETTING_FIELDS[key].type;
+    if (type === 'social' || type === 'image') return; // examples are in admin.html
+    const fallback = settingDefault(key);
+    if (fallback) settingInput(key).placeholder = fallback;
+  });
+}
+
+// "+234 801 234 5678" / "0801 234 5678" -> "2348012345678" (left as typed if it
+// does not look like a phone number, so validation can explain).
+function normalizeWhatsappInput(text) {
+  if (!text) return '';
+  return toWhatsappNumber(text) || text;
+}
+
+function urlHostMatches(url, hosts) {
+  const match = /^https:\/\/([^/?#]+)/i.exec(url);
+  if (!match || match[1].includes('@')) return false;
+  const host = match[1].replace(/:\d+$/, '').replace(/\.$/, '').toLowerCase();
+  return hosts.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
+// '' if fine, otherwise the same message the server would give.
+function validateSettingValue(key, value) {
+  const rule = SETTING_FIELDS[key];
+  if (!value) return rule.required ? `${rule.label} is required.` : '';
+  if (value.length > rule.max) return `${rule.label} must be ${rule.max} characters or fewer.`;
+  if (rule.type === 'whatsapp' && !SETTING_WHATSAPP_PATTERN.test(value)) {
+    return 'WhatsApp number must be digits only, in international format: country code first, ' +
+      'no + and no leading 0, 10 to 15 digits (for example 2348012345678).';
+  }
+  if (rule.type === 'phone') {
+    const digits = value.replace(/\D/g, '').length;
+    if (!SETTING_PHONE_PATTERN.test(value)) return 'Phone number may only use digits, spaces, brackets, dashes and a + at the start.';
+    if (digits < 7 || digits > 15) return 'Phone number must have 7 to 15 digits.';
+  }
+  if (rule.type === 'email' && !SETTING_EMAIL_PATTERN.test(value)) {
+    return 'Email must be a valid email address, for example hello@yourshop.com.';
+  }
+  if (rule.type === 'image' && !safeImageSrc(value)) {
+    return 'Logo must be an https:// link or a picture path starting with images/.';
+  }
+  if (rule.type === 'social') {
+    if (!IMAGE_URL_PATTERN.test(value)) return `${rule.label} must start with https://`;
+    if (!urlHostMatches(value, rule.hosts)) {
+      return `${rule.label} must point to ${rule.hosts.join(' or ')}, for example https://${rule.hosts[0]}/yourshop`;
+    }
+  }
+  return '';
+}
+
+function readSettingInputs() {
+  const values = {};
+  SETTING_KEYS.forEach((key) => { values[key] = settingInput(key).value.trim(); });
+  return values;
+}
+
+function showSettingError(key, message) {
+  const input = settingInput(key);
+  const feedback = settingError(key);
+  input.classList.toggle('is-invalid', Boolean(message));
+  input.setAttribute('aria-invalid', message ? 'true' : 'false');
+  feedback.textContent = message || '';
+  feedback.hidden = !message;
+}
+
+function clearSettingErrors() {
+  SETTING_KEYS.forEach((key) => showSettingError(key, ''));
+}
+
+// --- Dirty flag (warns before leaving with unsaved changes) ---
+
+function updateSettingsDirty() {
+  const now = readSettingInputs();
+  settingsState.dirty = Boolean(settingsState.baseline) &&
+    SETTING_KEYS.some((key) => now[key] !== settingsState.baseline[key]);
+  els.settingsDirty.textContent = settingsState.dirty ? 'You have unsaved changes.' : '';
+}
+
+function hasUnsavedSettings() {
+  return settingsState.dirty || settingsState.uploading || settingsState.saving;
+}
+
+// true = fine to leave (nothing unsaved, or the admin chose to discard it).
+function confirmDiscardSettings() {
+  if (!hasUnsavedSettings()) return true;
+  if (!window.confirm('You have unsaved changes in Settings. Leave without saving them?')) return false;
+  if (settingsState.values) fillSettingsForm(settingsState.values); // back to the saved details
+  return true;
+}
+
+function handleBeforeUnload(event) {
+  if (currentScreen !== 'dashboard' || !hasUnsavedSettings()) return;
+  event.preventDefault();
+  event.returnValue = ''; // older browsers need this to show the warning
+}
+
+// --- Loading ---
+
+// Header line under "Admin dashboard": the Sheet's business name, else config.js.
+function applyHeaderBusinessName(name) {
+  sheetBusinessName = name || '';
+  els.adminBusinessName.textContent = getAdminConfig().businessName;
+}
+
+// Business name is required, so an empty Sheet value starts as the default.
+function fillSettingsForm(values) {
+  SETTING_KEYS.forEach((key) => {
+    const value = key === 'businessName' && !values[key] ? settingDefault(key) : values[key];
+    settingInput(key).value = value;
+  });
+  settingsState.baseline = readSettingInputs();
+  clearSettingErrors();
+  settingsState.uploadCounter++; // an upload still running is ignored
+  setLogoUploading(false);
+  setLogoStatus('', '');
+  updateLogoPreview();
+  updateSettingsDirty();
+}
+
+async function loadSettings() {
+  const attempt = ++settingsState.loadCounter;
+  settingsState.loading = true;
+  els.settingsForm.hidden = true;
+  hideFeedback(els.settingsFeedback);
+  els.settingsState.replaceChildren(buildLoadingStatus('Loading settings...'));
+  try {
+    const data = await api('getSettings');
+    if (attempt !== settingsState.loadCounter) return;
+    const values = normalizeSettings(data && data.settings);
+    settingsState.values = values;
+    settingsState.loaded = true;
+    applyHeaderBusinessName(values.businessName);
+    fillSettingsForm(values);
+    els.settingsState.replaceChildren();
+    els.settingsForm.hidden = false;
+  } catch (error) {
+    if (attempt !== settingsState.loadCounter || isSessionError(error)) return;
+    els.settingsState.replaceChildren(buildLoadError('Could not load the settings', error.message, loadSettings));
+  } finally {
+    if (attempt === settingsState.loadCounter) settingsState.loading = false;
+  }
+}
+
+function ensureSettingsLoaded() {
+  if (!settingsState.loaded && !settingsState.loading) loadSettings();
+}
+
+function reloadSettings() {
+  if (settingsState.saving || !confirmDiscardSettings()) return;
+  loadSettings();
+}
+
+// Called when the session ends: forget everything (unsaved changes included).
+function resetSettingsPanel() {
+  settingsState.loadCounter++;
+  settingsState.uploadCounter++;
+  settingsState.values = null;
+  settingsState.baseline = null;
+  settingsState.loaded = false;
+  settingsState.loading = false;
+  settingsState.saving = false;
+  settingsState.dirty = false;
+  setLogoUploading(false);
+  setSettingsSaving(false);
+  els.settingsForm.reset();
+  els.settingsForm.hidden = true;
+  els.settingsState.replaceChildren();
+  els.settingsDirty.textContent = '';
+  hideFeedback(els.settingsFeedback);
+  applyHeaderBusinessName('');
+}
+
+// --- Saving ---
+
+function setSettingsSaving(saving) {
+  settingsState.saving = saving;
+  els.settingsForm.querySelectorAll('fieldset').forEach((fieldset) => { fieldset.disabled = saving; });
+  setButtonBusy(els.settingsSaveBtn, saving, saving ? 'Saving...' : 'Save settings');
+  if (!saving) els.settingsSaveBtn.disabled = settingsState.uploading;
+}
+
+// Server message "WhatsApp number must ..." -> that field; else null.
+function settingKeyForMessage(message) {
+  return SETTING_KEYS.find((key) => message.startsWith(SETTING_FIELDS[key].label)) || null;
+}
+
+async function submitSettings(event) {
+  event.preventDefault();
+  if (settingsState.saving || settingsState.uploading || !settingsState.baseline) return;
+  hideFeedback(els.settingsFeedback);
+
+  // Tidy the WhatsApp number first, so the admin sees what is saved.
+  const whatsapp = settingInput('whatsappNumber');
+  whatsapp.value = normalizeWhatsappInput(whatsapp.value.trim());
+  updateSettingsDirty();
+
+  const values = readSettingInputs();
+  const errors = {};
+  SETTING_KEYS.forEach((key) => { errors[key] = validateSettingValue(key, values[key]); });
+  SETTING_KEYS.forEach((key) => showSettingError(key, errors[key]));
+  const firstInvalid = SETTING_KEYS.find((key) => errors[key]);
+  if (firstInvalid) {
+    showFeedback(els.settingsFeedback, 'error', 'Not saved yet: please fix the boxes marked in red.');
+    settingInput(firstInvalid).focus();
+    return;
+  }
+  if (!settingsState.dirty) {
+    showFeedback(els.settingsFeedback, 'warning', 'Nothing to save: you have not changed anything.');
+    return;
+  }
+
+  const counter = settingsState.loadCounter;
+  setSettingsSaving(true);
+  try {
+    const data = await api('saveSettings', { settings: values });
+    if (counter !== settingsState.loadCounter) return;
+    const saved = normalizeSettings(data && data.settings);
+    settingsState.values = saved;
+    applyHeaderBusinessName(saved.businessName);
+    setSettingsSaving(false);
+    fillSettingsForm(saved);
+    showFeedback(els.settingsFeedback, 'success', SETTINGS_SAVED_TEXT, true);
+  } catch (error) {
+    if (counter !== settingsState.loadCounter || isSessionError(error)) return;
+    setSettingsSaving(false);
+    const key = settingKeyForMessage(error.message);
+    if (key) showSettingError(key, error.message);
+    showFeedback(els.settingsFeedback, 'error', `Not saved. ${error.message}`);
+    if (key) settingInput(key).focus();
+  } finally {
+    if (counter === settingsState.loadCounter && settingsState.saving) setSettingsSaving(false);
+  }
+}
+
+// --- Logo: preview, upload (shared uploadPicture helper) and remove ---
+
+// type: '' | 'info' | 'success' | 'error'
+function setLogoStatus(type, text) {
+  els.logoUploadStatus.className = `image-upload-status${type ? ` is-${type}` : ''}`;
+  els.logoUploadStatus.textContent = text || '';
+}
+
+function setLogoUploading(busy) {
+  settingsState.uploading = busy;
+  setButtonBusy(els.logoUploadBtn, busy, busy ? 'Uploading...' : 'Upload logo');
+  els.logoUploadBtn.querySelector('.bi').hidden = busy;
+  els.settingLogoUrl.readOnly = busy;
+  if (!settingsState.saving) els.settingsSaveBtn.disabled = busy;
+  updateLogoRemove();
+}
+
+function updateLogoRemove() {
+  els.logoRemoveBtn.disabled = settingsState.uploading || els.settingLogoUrl.value.trim() === '';
+}
+
+function updateLogoPreview() {
+  clearTimeout(logoPreviewTimer);
+  const src = safeImageSrc(els.settingLogoUrl.value.trim());
+  const img = els.logoPreviewImg;
+  updateLogoRemove();
+  if (!src) {
+    img.hidden = true;
+    img.removeAttribute('src');
+    els.logoPreviewEmpty.hidden = false;
+    return;
+  }
+  if (img.getAttribute('src') === src && !img.hidden) return;
+  img.src = src;
+  img.hidden = false;
+  els.logoPreviewEmpty.hidden = true;
+}
+
+function handleLogoPreviewError() {
+  if (!els.logoPreviewImg.getAttribute('src')) return;
+  els.logoPreviewImg.hidden = true;
+  els.logoPreviewEmpty.hidden = false;
+  setLogoStatus('error', 'Could not load this logo. Check the link.');
+}
+
+async function handleLogoFile() {
+  const file = els.logoFile.files && els.logoFile.files[0];
+  els.logoFile.value = ''; // lets the same file be picked again
+  if (!file || settingsState.uploading || settingsState.saving) return;
+  const problem = pictureFileProblem(file);
+  if (problem) {
+    setLogoStatus('error', problem);
+    return;
+  }
+
+  const attempt = ++settingsState.uploadCounter;
+  const isCurrent = () => attempt === settingsState.uploadCounter;
+  setLogoUploading(true);
+  setLogoStatus('info', 'Preparing logo...');
+  try {
+    const url = await uploadPicture(file, {
+      maxSide: LOGO_MAX_SIDE,
+      fallbackName: 'logo',
+      onProgress: (text) => setLogoStatus('info', text),
+      isCurrent
+    });
+    if (!url || !isCurrent()) return;
+    els.settingLogoUrl.value = url;
+    showSettingError('logoUrl', '');
+    updateLogoPreview();
+    updateSettingsDirty();
+    setLogoStatus('success', 'Logo uploaded. Press Save settings to use it.');
+  } catch (error) {
+    if (!isCurrent() || isSessionError(error)) return;
+    setLogoStatus('error', error.message || FALLBACK_MESSAGES.SERVER_ERROR);
+  } finally {
+    if (isCurrent()) setLogoUploading(false);
+  }
+}
+
+function removeLogo() {
+  els.settingLogoUrl.value = '';
+  showSettingError('logoUrl', '');
+  updateLogoPreview();
+  updateSettingsDirty();
+  setLogoStatus('info', 'Logo removed. Press Save settings to show the diamond icon again.');
+  els.logoUploadBtn.focus();
+}
+
+function handleSettingsInput(event) {
+  const key = event.target.dataset && event.target.dataset.setting;
+  if (!key) return;
+  showSettingError(key, '');
+  if (els.settingsFeedback.classList.contains('admin-alert--success') ||
+      els.settingsFeedback.classList.contains('admin-alert--warning')) {
+    hideFeedback(els.settingsFeedback);
+  }
+  if (key === 'logoUrl') {
+    setLogoStatus('', '');
+    updateLogoRemove();
+    clearTimeout(logoPreviewTimer);
+    logoPreviewTimer = setTimeout(updateLogoPreview, PREVIEW_DELAY_MS);
+  }
+  updateSettingsDirty();
+}
+
+// Leaving the WhatsApp box: show the number as it will be saved.
+function handleWhatsappChange(event) {
+  const input = event.target;
+  const normalized = normalizeWhatsappInput(input.value.trim());
+  if (normalized !== input.value && SETTING_WHATSAPP_PATTERN.test(normalized)) {
+    input.value = normalized;
+    updateSettingsDirty();
+  }
+}
+
+function initSettings() {
+  fillSettingPlaceholders();
+  els.settingsForm.addEventListener('submit', submitSettings);
+  els.settingsForm.addEventListener('input', handleSettingsInput);
+  settingInput('whatsappNumber').addEventListener('change', handleWhatsappChange);
+  els.settingsRefreshBtn.addEventListener('click', reloadSettings);
+  els.settingLogoUrl.addEventListener('change', updateLogoPreview);
+  els.logoPreviewImg.addEventListener('error', handleLogoPreviewError);
+  els.logoPreviewImg.addEventListener('load', () => {
+    if (els.logoUploadStatus.classList.contains('is-error')) setLogoStatus('', '');
+  });
+  els.logoUploadBtn.addEventListener('click', () => els.logoFile.click());
+  els.logoFile.addEventListener('change', handleLogoFile);
+  els.logoRemoveBtn.addEventListener('click', removeLogo);
+  window.addEventListener('beforeunload', handleBeforeUnload);
+}
+
 // --- Start ----------------------------------------------------------------------
 
 function initAdmin() {
@@ -2556,6 +3027,7 @@ function initAdmin() {
   initOrders();
   initOverview();
   initMessages();
+  initSettings();
 
   const stored = getToken();
   if (stored && !isKnownExpired(stored)) {

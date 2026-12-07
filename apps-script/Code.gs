@@ -62,6 +62,31 @@ const PUBLIC_SETTING_KEYS = [
   'facebookUrl', 'instagramUrl', 'tiktokUrl', 'xUrl'
 ];
 
+// Business settings (Step 8.7): edited in the dashboard's Settings tab
+// (getSettings / saveSettings). Same rules as SETTING_FIELDS in js/admin.js;
+// js/main.js accepts every value these rules allow, so a saved value is never
+// ignored by the public site. Empty = use the website default (js/config.js),
+// except social links: empty = that footer icon is hidden.
+const SETTING_RULES = {
+  businessName: { label: 'Business name', max: 80, required: true },
+  tagline: { label: 'Tagline', max: 150 },
+  logoUrl: { label: 'Logo', max: 300, type: 'image' },
+  whatsappNumber: { label: 'WhatsApp number', max: 30, type: 'whatsapp' },
+  phoneDisplay: { label: 'Phone number', max: 25, type: 'phone' },
+  email: { label: 'Email', max: 254, type: 'email' },
+  address: { label: 'Address', max: 150 },
+  city: { label: 'City', max: 60 },
+  hours: { label: 'Opening hours', max: 150 },
+  facebookUrl: { label: 'Facebook link', max: 300, type: 'social', hosts: ['facebook.com', 'fb.com'] },
+  instagramUrl: { label: 'Instagram link', max: 300, type: 'social', hosts: ['instagram.com'] },
+  tiktokUrl: { label: 'TikTok link', max: 300, type: 'social', hosts: ['tiktok.com'] },
+  xUrl: { label: 'X (Twitter) link', max: 300, type: 'social', hosts: ['x.com', 'twitter.com'] }
+};
+// International format: country code first, no + and no leading 0, 10 to 15 digits.
+const WHATSAPP_PATTERN = /^[1-9][0-9]{9,14}$/;
+// Shown phone number: digits, spaces, ( ) - and one + at the start.
+const PHONE_DISPLAY_PATTERN = /^\+?[0-9 ()-]+$/;
+
 const IMAGE_FOLDER_NAME = 'Shop product images';
 
 // Product images uploaded from the dashboard (uploadImage).
@@ -142,7 +167,10 @@ const ACTIONS = {
   submitMessage: { access: 'public', handler: actionSubmitMessage_ },
   listMessages: { access: 'admin', handler: actionListMessages_ },
   setMessageRead: { access: 'admin', handler: actionSetMessageRead_ },
-  deleteMessage: { access: 'admin', handler: actionDeleteMessage_ }
+  deleteMessage: { access: 'admin', handler: actionDeleteMessage_ },
+  // Business settings (Step 8.7). saveSettings changes the catalog, so `write: true`.
+  getSettings: { access: 'admin', handler: actionGetSettings_ },
+  saveSettings: { access: 'admin', write: true, handler: actionSaveSettings_ }
 };
 
 // ===== 3. Web app entry points and router ===================================
@@ -455,10 +483,14 @@ function cleanString_(value, field, maxLength, required) {
 /** Image: empty, a site picture path (images/...) or an https:// URL. */
 function cleanImage_(value) {
   const s = cleanString_(value, 'Image', PRODUCT_LIMITS.image, false);
-  if (s === '') return '';
-  if (/^https:\/\/[^\s"'<>]+$/i.test(s)) return s;
-  if (/^images\/[a-z0-9_\-./]+$/i.test(s) && s.indexOf('..') === -1 && s.indexOf('//') === -1) return s;
+  if (s === '' || isImageRef_(s)) return s;
   throw new ApiError('Image must be a picture path starting with images/ or an https:// link.', 'BAD_REQUEST');
+}
+
+/** An https:// link or a site picture path under images/ (products and the logo). */
+function isImageRef_(s) {
+  if (/^https:\/\/[^\s"'<>]+$/i.test(s)) return true;
+  return /^images\/[a-z0-9_\-./]+$/i.test(s) && s.indexOf('..') === -1 && s.indexOf('//') === -1;
 }
 
 /** Yes/no field: true/false (or "true"/"false"/"yes"/"no"/1/0); empty = fallback. */
@@ -567,6 +599,53 @@ function validateMessage_(input) {
   return { name: name, email: email, phone: phone, message: message };
 }
 
+/**
+ * One business setting (key from SETTING_RULES) -> clean text.
+ * '' is allowed for every key except businessName (it means "website default").
+ */
+function validateSetting_(key, value) {
+  const rule = SETTING_RULES[key];
+  const s = cleanText_(value, rule.label, rule.max, Boolean(rule.required), false);
+  if (s === '') return '';
+  const fail = function (text) { throw new ApiError(text, 'BAD_REQUEST'); };
+
+  if (rule.type === 'whatsapp' && !WHATSAPP_PATTERN.test(s)) {
+    fail('WhatsApp number must be digits only, in international format: country code first, ' +
+      'no + and no leading 0, 10 to 15 digits (for example 2348012345678).');
+  }
+  if (rule.type === 'phone') {
+    const digits = s.replace(/\D/g, '').length;
+    if (!PHONE_DISPLAY_PATTERN.test(s)) {
+      fail('Phone number may only use digits, spaces, brackets, dashes and a + at the start.');
+    }
+    if (digits < 7 || digits > 15) fail('Phone number must have 7 to 15 digits.');
+  }
+  if (rule.type === 'email' && !EMAIL_PATTERN.test(s)) {
+    fail('Email must be a valid email address, for example hello@yourshop.com.');
+  }
+  if (rule.type === 'image' && !isImageRef_(s)) {
+    fail('Logo must be an https:// link or a picture path starting with images/.');
+  }
+  if (rule.type === 'social') {
+    if (!/^https:\/\/[^\s"'<>]+$/i.test(s)) fail(rule.label + ' must start with https://');
+    if (!urlHostMatches_(s, rule.hosts)) {
+      fail(rule.label + ' must point to ' + rule.hosts.join(' or ') + ', for example https://' +
+        rule.hosts[0] + '/yourshop');
+    }
+  }
+  return s;
+}
+
+/** True if the https:// link's host is one of hosts (or a subdomain, e.g. www. or m.). */
+function urlHostMatches_(url, hosts) {
+  const match = /^https:\/\/([^\/?#]+)/i.exec(url);
+  if (!match || match[1].indexOf('@') !== -1) return false; // no user@host tricks
+  const host = match[1].replace(/:\d+$/, '').replace(/\.$/, '').toLowerCase();
+  return hosts.some(function (h) {
+    return host === h || host.slice(-(h.length + 1)) === '.' + h;
+  });
+}
+
 function cleanId_(value, field) {
   if (typeof value === 'number' && Number.isInteger(value) && value > 0) return String(value);
   if (typeof value === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(value.trim())) return value.trim();
@@ -654,15 +733,36 @@ function readPublicProducts_() {
 
 /** Whitelisted, non-empty settings only. */
 function readPublicSettings_() {
+  const all = readAllSettings_();
   const settings = {};
-  readSheetObjects_(SHEETS.settings).forEach(function (row) {
-    const key = String(row.key || '').trim();
-    const value = String(row.value === null || row.value === undefined ? '' : row.value).trim();
-    if (PUBLIC_SETTING_KEYS.indexOf(key) !== -1 && value !== '') {
-      settings[key] = value;
-    }
+  PUBLIC_SETTING_KEYS.forEach(function (key) {
+    if (all[key] !== '') settings[key] = all[key];
   });
   return settings;
+}
+
+/**
+ * Every known setting key with its Sheet value ('' if missing or empty).
+ * If a key has several rows, the last non-empty one wins.
+ */
+function readAllSettings_() {
+  const settings = {};
+  PUBLIC_SETTING_KEYS.forEach(function (key) { settings[key] = ''; });
+  readSheetObjects_(SHEETS.settings).forEach(function (row) {
+    const key = cellText_(row.key);
+    const value = settingText_(row.value);
+    if (PUBLIC_SETTING_KEYS.indexOf(key) !== -1 && value !== '') settings[key] = value;
+  });
+  return settings;
+}
+
+/**
+ * Settings cell -> text. The value column is plain text, where the ' added by
+ * safeCell_ can be stored as a real character: drop it again ("'+234..." -> "+234...").
+ */
+function settingText_(value) {
+  const s = cellText_(value);
+  return /^'[=+\-@\t\r]/.test(s) ? s.slice(1) : s;
 }
 
 // ----- Order requests (Step 8.5) -----
@@ -1485,6 +1585,59 @@ function messageFromRow_(row) {
     message: cellText_(row.message),
     read: toBool_(row.read, false)
   };
+}
+
+// ----- Business settings (Step 8.7) -----
+
+/** -> { settings: { businessName, tagline, ... } } with every key, empty ones included. */
+function actionGetSettings_() {
+  return { settings: readAllSettings_() };
+}
+
+/**
+ * { settings: { key: value, ... } } -> { settings } (every key, as now saved).
+ * Only keys in SETTING_RULES; anything else rejects the whole request and
+ * nothing is saved. Keys that are not sent are left unchanged.
+ * Rows are updated by key (all rows with that key); missing keys are appended.
+ */
+function actionSaveSettings_(data) {
+  const input = data.settings;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new ApiError('Settings are missing.', 'BAD_REQUEST');
+  }
+  const keys = Object.keys(input);
+  if (keys.length === 0) {
+    throw new ApiError('There are no settings to save.', 'BAD_REQUEST');
+  }
+  keys.forEach(function (key) {
+    if (!Object.prototype.hasOwnProperty.call(SETTING_RULES, key)) {
+      throw new ApiError('Unknown setting "' + oneLine_(key).slice(0, 40) + '". Nothing was saved.', 'BAD_REQUEST');
+    }
+  });
+  const clean = {};
+  keys.forEach(function (key) { clean[key] = validateSetting_(key, input[key]); });
+
+  return withLock_(function () {
+    const sheet = getSheet_(SHEETS.settings);
+    const columns = getColumnMap_(sheet, HEADERS.Settings);
+    const rows = readSheetObjects_(SHEETS.settings);
+    keys.forEach(function (key) {
+      const value = safeCell_(clean[key]);
+      const matching = rows.filter(function (row) { return cellText_(row.key) === key; });
+      if (matching.length === 0) {
+        const rowNumber = sheet.getLastRow() + 1;
+        sheet.getRange(rowNumber, columns.value).setNumberFormat('@');
+        writeCells_(sheet, rowNumber, columns, { key: key, value: value });
+        return;
+      }
+      matching.forEach(function (row) {
+        // Plain text, so Sheets never turns "8-6" into a date or a number into 2.3E+12.
+        sheet.getRange(row._row, columns.value).setNumberFormat('@');
+        writeCells_(sheet, row._row, columns, { value: value });
+      });
+    });
+    return { settings: readAllSettings_() };
+  });
 }
 
 // ===== 10. Catalog cache ====================================================

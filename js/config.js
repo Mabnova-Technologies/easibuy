@@ -5,7 +5,7 @@
 const SITE_CONFIG = {
   businessName: "Adaeze & Sons Trading",
   tagline: "Caps, Fabrics, Readymade & Luggage",
-  logoUrl: '',                     // optional https:// logo image; empty = diamond icon
+  logoUrl: '',                     // optional logo: https:// link or images/... path; empty = diamond icon
   whatsappNumber: "2348012345678", // international format, no + or spaces
   phoneDisplay: "+234 801 234 5678",
   phoneLink: "+2348012345678",     // used in tel: links
@@ -15,6 +15,7 @@ const SITE_CONFIG = {
   address: "Shop 12, Balogun Market, Lagos Island", // placeholder street address
   hours: "Mon to Sat, 8am to 6pm", // opening hours shown on the Contact page
   // Footer social links: https:// URL, '#' = placeholder icon, '' = icon hidden.
+  // With the dashboard connected, the Settings tab decides them (empty = hidden).
   facebookUrl: '#',
   instagramUrl: '#',
   tiktokUrl: '#',

@@ -44,14 +44,26 @@ Open **`js/config.js`**. This is the only file you edit for contact details. The
 | `city`, `country` | Location | `"Lagos"`, `"Nigeria"` |
 | `address` | Shop address | `"Shop 12, Balogun Market"` |
 | `hours` | Opening hours | `"Mon to Sat, 8am to 6pm"` |
-| `logoUrl` | Optional logo picture link (must start with `https://`). Empty shows the diamond icon | `''` |
-| `facebookUrl`, `instagramUrl`, `tiktokUrl` | Social page links for the footer icons (must start with `https://`). `'#'` shows a placeholder icon, `''` hides it | `'https://instagram.com/yourshop'` |
+| `logoUrl` | Optional logo picture: a link starting with `https://`, or a picture in the site's `images/` folder. Empty shows the diamond icon | `'images/logo.webp'` |
+| `facebookUrl`, `instagramUrl`, `tiktokUrl`, `xUrl` | Social page links for the footer icons (must start with `https://`). `'#'` shows a placeholder icon, `''` hides it | `'https://instagram.com/yourshop'` |
 
 Keep the quote marks and commas exactly as they are. Only change the text between the quotes.
 
 If the admin dashboard is connected (see [Google Sheets (optional)](#google-sheets-optional)), values filled in on the Sheet's **Settings** tab take priority over this file.
 
 **WhatsApp number tip:** a Nigerian number `0801 234 5678` becomes `2348012345678` (drop the first 0, add 234 at the front).
+
+### Changing business details (admin dashboard)
+
+Once the admin dashboard is connected, you do not need to edit any file to change your business details. Sign in at `admin.html` and open the **Settings** tab:
+
+- **Business:** name, tagline and logo (tap **Upload logo**; the picture is made smaller and saved in your Google Drive).
+- **Contact:** WhatsApp number (you can type `0801 234 5678` or `+234 801 234 5678`; it is saved as `2348012345678`), phone number, email, address, city and opening hours.
+- **Social links:** Facebook, Instagram, TikTok and X. An empty box hides that icon in the footer.
+
+Leave a box empty to use the value from `js/config.js` (shown in grey in the empty box). Press **Save settings**. The website shows the change within about 5 minutes, for new visits: a browser tab that is already open keeps the old details until it is closed.
+
+These stay in `js/config.js` only, because the dashboard cannot change them: `country`, `apiUrl` and `googleClientId`. `phoneLink` (the number used when someone taps to call) is worked out from the phone number you enter in Settings. Keep the rest of `js/config.js` up to date too: the website uses it whenever the Google Sheet cannot be reached.
 
 ### The Contact page message form
 
@@ -215,7 +227,7 @@ You can manage products and business details from a Google Sheet instead of edit
 Once `apiUrl` in `js/config.js` is filled in:
 
 - Products come from the Sheet's **Products** tab. Rows with `visible` set to `FALSE` are hidden; rows with `inStock` set to `FALSE` show as "Out of stock".
-- Any value filled in on the **Settings** tab (business name, phone, WhatsApp, email, address, social links, logo) replaces the one in `js/config.js`. Empty values keep the `js/config.js` value, except social links: an empty link hides that icon.
+- Any value filled in on the **Settings** tab (business name, phone, WhatsApp, email, address, social links, logo) replaces the one in `js/config.js`. Change them from the dashboard's Settings tab (see [Changing business details](#changing-business-details-admin-dashboard)). Empty values keep the `js/config.js` value, except social links: an empty link hides that icon.
 - Changes can take up to about 5 minutes to appear. A visitor who already has the site open sees them on their next visit (or after closing the tab).
 - If the Sheet cannot be reached, the site automatically uses `js/config.js` and `data/products.json`, so keep those files up to date as a backup.
 
