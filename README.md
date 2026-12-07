@@ -158,7 +158,7 @@ Every option below is free for a site like this. You upload the whole folder; th
 
 1. Create a free account at [netlify.com](https://www.netlify.com).
 2. Go to **Add new site** and choose **Deploy manually** (the drag-and-drop box).
-3. Drag this whole project folder into the box. Keep the `_headers` file in it: it protects the admin page (see "Security notes").
+3. Drag this whole project folder into the box.
 4. In about a minute you get a link like `https://something.netlify.app`. To update the site later, drag the folder in again from the site's **Deploys** tab.
 
 ### Option B: GitHub Pages
@@ -173,7 +173,7 @@ Every option below is free for a site like this. You upload the whole folder; th
 
 1. Create a free account at [vercel.com](https://vercel.com) (signing in with GitHub is simplest).
 2. Click **Add New**, then **Project**, and import your GitHub repository.
-3. Leave all settings as they are (no build command, no framework) and click **Deploy**.
+3. Leave all settings as they are (no build command, no framework) and click **Deploy**. Keep `vercel.json` in the repository: it protects the admin page (see "Security notes").
 4. You get a link like `https://something.vercel.app`.
 
 All three can use your own domain name (for example `www.yourshop.com`) from their settings pages.
@@ -493,7 +493,7 @@ The verified identity is cached in CacheService (key: SHA-256 of the token, TTL 
 - A JWT-shaped token with the public client ID and a future `exp` still reaches tokeninfo. A determined attacker could burn the daily UrlFetch quota and keep admins out for the rest of the day.
 - The web app runs "as me", with the owner's Sheet, Drive and Mail rights. Anyone with edit access to the Sheet or the script is effectively a full admin. Uploaded pictures are public ("anyone with the link").
 
-**Hosting headers.** The site is hosted on Netlify. The `_headers` file in the project root makes Netlify send `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` for `/admin.html` and `/admin`, so no other website can show the dashboard inside a frame (a `<meta>` tag can't do this). The JS frame check in `admin.js` is a second guard. After deploying, open DevTools > Network on `admin.html` and check both headers are in the response. A full CSP for the admin page is possible with the Bootstrap CDN and Google sign-in, but try it as `Content-Security-Policy-Report-Only` first. If the site ever moves off Netlify, set the same headers on the new host (GitHub Pages can't set headers, so there the JS check is the only guard).
+**Hosting headers.** The site is hosted on Vercel. The `vercel.json` file in the project root makes Vercel send `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` for `/admin.html` and `/admin`, so no other website can show the dashboard inside a frame (a `<meta>` tag can't do this). The JS frame check in `admin.js` is a second guard. After deploying, open DevTools > Network on `admin.html` and check both headers are in the response. A full CSP for the admin page is possible with the Bootstrap CDN and Google sign-in, but try it as `Content-Security-Policy-Report-Only` first. If the site ever moves off Vercel, set the same headers on the new host (GitHub Pages can't set headers, so there the JS check is the only guard).
 
 ## Licence
 

@@ -1,9 +1,0 @@
-# Netlify response headers (https://docs.netlify.com/manage/routing/headers/)
-# Stop other websites from showing the admin dashboard inside a frame (clickjacking).
-/admin.html
-  X-Frame-Options: DENY
-  Content-Security-Policy: frame-ancestors 'none'
-# Same page when Netlify's pretty URLs serve it without ".html".
-/admin
-  X-Frame-Options: DENY
-  Content-Security-Policy: frame-ancestors 'none'
