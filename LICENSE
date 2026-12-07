@@ -30,6 +30,8 @@ client and is proprietary. It is NOT open source.
    - Bootstrap (MIT License)
    - Bootstrap Icons (MIT License)
    - Google Fonts: Playfair Display and Poppins (SIL Open Font License 1.1)
+   - Google Identity Services, "Sign in with Google" (admin page only,
+     subject to Google's terms)
 
 5. NO WARRANTY
    THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR

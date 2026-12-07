@@ -44,7 +44,7 @@ Rules:
 - Contact form posts to the Apps Script `submitMessage` action (saved to the Sheet + email alert; Formspree removed in Step 8.6)
 - Backend (Phase 8 only): Google Apps Script web app + Google Sheet + Google Drive for images
 - Admin login: Sign in with Google (`https://accounts.google.com/gsi/client`, admin page only); ID token verified server-side in Apps Script on every admin call
-- Hosting: Netlify / Vercel / GitHub Pages (static)
+- Hosting: Netlify (static; `_headers` for response headers)
 
 ## Folder structure
 
@@ -64,6 +64,7 @@ Rules:
 /js/main.js          # navbar, general page behaviour
 /js/admin.js         # admin dashboard
 /apps-script/Code.gs # backend source, pasted into the Sheet's Apps Script editor
+/_headers            # Netlify response headers (admin page anti-framing)
 /data/products.json
 /images/             # logo, hero photo, product images (WebP preferred)
 ```
