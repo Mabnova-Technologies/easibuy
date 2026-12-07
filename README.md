@@ -199,6 +199,7 @@ Do these once you know your final web address (for example `https://www.yourshop
 | `js/main.js` | Menu, footer, contact form behaviour |
 | `data/products.json` | **Your product list** |
 | `images/` | Pictures (product photos go in `images/products/`) |
+| `apps-script/Code.gs` | Admin dashboard backend, pasted into the Google Sheet (see "Admin dashboard setup") |
 | `sitemap.xml`, `robots.txt` | Help Google find the site |
 
 ---
@@ -218,6 +219,124 @@ You can edit products in a Google Sheet instead of the JSON file.
 4. Changes in the sheet can take a few minutes to appear on the site.
 
 If the sheet is empty or cannot be reached, the site automatically uses `data/products.json`. To switch the sheet off, set `productsSheetUrl: ''`.
+
+---
+
+## Admin dashboard setup
+
+The admin dashboard lets you manage products, stock, order requests, messages and business details from a web page instead of editing files. Behind it is a **Google Sheet** (your database) and a small **Google Apps Script** program (the file `apps-script/Code.gs`) that runs inside that Sheet. You do this setup **once**. It takes about 30 minutes.
+
+Use the Google account that should own the shop data (for example the business Gmail) for every step below.
+
+### Step 1: Create the Google Sheet
+
+1. Go to [sheets.new](https://sheets.new). A new, empty spreadsheet opens.
+2. Click **Untitled spreadsheet** at the top left and name it, for example `Shop database`.
+
+### Step 2: Paste the script
+
+1. In the Sheet, click **Extensions > Apps Script**. A code editor opens in a new tab.
+2. Click **Untitled project** at the top and rename it, for example `Shop backend`.
+3. In the editor, select all the code in `Code.gs` (Ctrl+A) and delete it.
+4. Open `apps-script/Code.gs` from this website folder in a text editor (Notepad is fine), copy **everything** (Ctrl+A, Ctrl+C) and paste it into the Apps Script editor.
+5. Click the **Save** icon (or Ctrl+S).
+
+### Step 3 (optional): Bring in your current products
+
+Skip this if you want to start with an empty product list.
+
+1. In the Apps Script editor, find the line `const IMPORT_PRODUCTS = [` (near the top).
+2. Open `data/products.json`, copy everything, and paste it on the empty line between `const IMPORT_PRODUCTS = [` and `];`.
+3. Click **Save**.
+
+The import only runs while the **Products** tab is empty, so running setup again never creates duplicates.
+
+### Step 4: Run `setup`
+
+1. At the top of the editor, in the drop-down next to **Debug**, choose **setup**.
+2. Click **Run**.
+3. Google asks for permission the first time:
+   - Click **Review permissions** and choose your account.
+   - You may see "Google hasn't verified this app". This is normal because it is your own script. Click **Advanced**, then **Go to Shop backend (unsafe)**, then **Allow**.
+4. At the bottom, the **Execution log** should end with `Setup complete.`
+5. Go back to the Sheet tab. You now have the tabs **Products**, **Orders**, **Messages** and **Settings**, and your Google Drive has a new folder called **Shop product images**. Do not rename or delete these tabs.
+
+You can leave the values in the **Settings** tab empty for now. Empty means "use the details from `js/config.js`".
+
+### Step 5: Create the Google sign-in key (OAuth Client ID)
+
+This lets the dashboard show a "Sign in with Google" button.
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com) and sign in.
+2. At the top, click the project picker, then **New project**. Name it `Shop admin` and click **Create**. Make sure the new project is selected.
+3. Open the menu (three lines, top left) and go to **APIs & Services > OAuth consent screen** (on newer screens this is called **Google Auth Platform**). Click **Get started** and fill in:
+   - **App name**: your shop name. **User support email**: your email.
+   - **Audience**: **External**.
+   - **Contact information**: your email. Agree to the policy and click **Create**.
+4. Still in that area, open **Audience**. Either add every admin's Gmail address under **Test users**, or click **Publish app** (no Google review is needed, because the dashboard only asks for name and email).
+5. Open **Clients** (or **APIs & Services > Credentials**) and click **Create client** (or **Create credentials > OAuth client ID**):
+   - **Application type**: **Web application**. **Name**: `Shop admin`.
+   - Under **Authorised JavaScript origins**, click **Add URI** and add each of these:
+     - your website address, for example `https://www.yourshop.com` (no `/` at the end; add the `netlify.app` / `github.io` / `vercel.app` address too if you use it)
+     - `http://localhost`
+     - `http://localhost:8000` (for testing on your computer)
+   - Leave **Authorised redirect URIs** empty. Click **Create**.
+6. Copy the **Client ID**. It ends with `.apps.googleusercontent.com`. You do not need the client secret.
+
+### Step 6: Set the Script Properties (admin emails and Client ID)
+
+These are kept inside Google, not in the website files, so nobody can read or change them.
+
+1. Back in the Apps Script editor, click the **gear icon (Project Settings)** on the left.
+2. Scroll down to **Script Properties** and click **Edit script properties**, then **Add script property** for each:
+
+   | Property | Value |
+   |---|---|
+   | `ADMIN_EMAILS` | The Google accounts allowed into the dashboard, separated by commas, e.g. `owner@gmail.com, manager@gmail.com` |
+   | `GOOGLE_CLIENT_ID` | The Client ID from Step 5 |
+
+3. You will also see `IMAGE_FOLDER_ID` (created by `setup`). Do not change it.
+4. Click **Save script properties**.
+
+To add or remove an admin later, just edit `ADMIN_EMAILS` here. It takes effect straight away; no redeploy needed.
+
+### Step 7: Deploy the web app
+
+1. In the Apps Script editor, click **Deploy > New deployment**.
+2. Click the **gear icon** next to "Select type" and choose **Web app**.
+3. Fill in:
+   - **Description**: `Shop backend`
+   - **Execute as**: **Me**
+   - **Who has access**: **Anyone**
+4. Click **Deploy** (allow permissions again if asked).
+5. Copy the **Web app URL**. It ends with `/exec`.
+
+"Anyone" is correct: the public website needs to read the product list. Admin actions are still refused unless the request comes from a signed-in Google account listed in `ADMIN_EMAILS`.
+
+### Step 8: Connect the website
+
+Open `js/config.js` and fill in:
+
+```js
+apiUrl: 'https://script.google.com/macros/s/.../exec',
+googleClientId: '1234567890-abc.apps.googleusercontent.com'
+```
+
+Both values are safe to be public. Never put admin email addresses in any website file.
+
+### Step 9: Test
+
+Paste your Web app URL into the browser with `?action=getCatalog` added to the end, for example `https://script.google.com/macros/s/.../exec?action=getCatalog`. You should see text starting with `{"ok":true,"data":{"products":[`.
+
+### After changing `Code.gs` later
+
+Pasting new code is not enough; you must publish a new version, otherwise the old code keeps running:
+
+1. Paste the new code and **Save**.
+2. Click **Deploy > Manage deployments**, select your deployment and click the **pencil (Edit)** icon.
+3. Under **Version**, choose **New version**, then click **Deploy**.
+
+The Web app URL stays the same, so `js/config.js` does not need to change. (Choosing **New deployment** instead would create a new URL.)
 
 ## Licence
 

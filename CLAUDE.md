@@ -4,7 +4,7 @@ Instructions for Claude Code when working in this repository.
 
 ## Project summary
 
-A simple product-catalogue website for a Nigerian businessman who sells **caps, fabrics (textiles) and luggage**. Customers browse products and order by contacting the seller on **WhatsApp, phone or email**. Categories: caps, fabrics, readymade, luggage. A product's Order button opens a one-item **order confirmation page** (`cart.html`: quantity + total) whose button opens WhatsApp. There is **no payment gateway, no multi-item cart, no checkout, no backend**.
+A simple product-catalogue website for a Nigerian businessman who sells **caps, fabrics (textiles) and luggage**. Customers browse products and order by contacting the seller on **WhatsApp, phone or email**. Categories: caps, fabrics, readymade, luggage. A product's Order button opens a one-item **order confirmation page** (`cart.html`: quantity + total) whose button opens WhatsApp. There is **no payment gateway, no multi-item cart, no checkout**. The only backend is a **Google Apps Script web app over a Google Sheet** (Phase 8), which powers a Google-sign-in-protected **admin dashboard** (`admin.html`) for products, stock, order requests, contact messages and business settings.
 
 Full details: see `Project-brief.md`. Build order: see `Implementation-guide.md`.
 
@@ -41,7 +41,9 @@ Rules:
 - **Vanilla JavaScript** (ES6+, no jQuery, no frameworks, no build tools, no npm)
 - Bootstrap Icons via CDN
 - Product data in `data/products.json`
-- Contact form via Formspree (no backend)
+- Contact form via Formspree (until Step 8.6 moves it to Apps Script)
+- Backend (Phase 8 only): Google Apps Script web app + Google Sheet + Google Drive for images
+- Admin login: Sign in with Google (`https://accounts.google.com/gsi/client`, admin page only); ID token verified server-side in Apps Script on every admin call
 - Hosting: Netlify / Vercel / GitHub Pages (static)
 
 ## Folder structure
@@ -54,11 +56,14 @@ Rules:
 /about.html
 /contact.html
 /cart.html          # one-item order confirmation, then WhatsApp
+/admin.html         # admin dashboard (noindex, Google sign-in)
 /css/style.css
 /js/config.js        # seller contact details (phone, WhatsApp, email)
 /js/products.js      # loading, rendering, filtering, searching products
 /js/cart.js          # order confirmation page (reuses products.js helpers)
 /js/main.js          # navbar, general page behaviour
+/js/admin.js         # admin dashboard
+/apps-script/Code.gs # backend source, pasted into the Sheet's Apps Script editor
 /data/products.json
 /images/             # logo, hero photo, product images (WebP preferred)
 ```
@@ -70,7 +75,8 @@ Rules:
 - Mobile-first: everything must look good on a ~375px wide phone screen first.
 - JS: use `const`/`let`, `async/await` with `fetch`, small named functions, no inline `onclick` in HTML (use `addEventListener`).
 - Never hard-code product cards in HTML. Always render from `products.json`.
-- Seller contact details live **only** in `js/config.js`. Never repeat the phone number across files.
+- Seller contact details live **only** in `js/config.js` (defaults) and, from Step 8.2, the Sheet's `Settings` tab (overrides). Never repeat the phone number across files.
+- Admin security: every admin action must go through `requireAdmin` in Apps Script; secrets and admin emails live only in Script Properties; render Sheet data in the admin UI with `textContent`, never raw HTML.
 - All images: meaningful `alt` text, `loading="lazy"` (except the hero image).
 - Prices in Naira, formatted like `₦15,000` (use `Intl.NumberFormat('en-NG')`).
 

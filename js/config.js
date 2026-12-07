@@ -14,5 +14,9 @@ const SITE_CONFIG = {
   formspreeId: "YOUR_FORMSPREE_ID", // placeholder: form action = https://formspree.io/f/<id>
   // Optional: link to a Google Sheet "published to the web" as CSV (see README).
   // Leave empty ('') to use data/products.json only. If the sheet fails, the JSON is used.
-  productsSheetUrl: ''
+  productsSheetUrl: '',
+  // Admin dashboard (see README, "Admin dashboard setup"). Public values only:
+  // never put admin emails or secrets here (they live in Apps Script Script Properties).
+  apiUrl: '',         // Apps Script web app URL, ends with /exec
+  googleClientId: ''  // OAuth Web Client ID, ends with .apps.googleusercontent.com
 };
