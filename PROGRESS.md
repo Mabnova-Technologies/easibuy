@@ -27,8 +27,8 @@ Maintained by the main agent only. Status: ⬜ todo · 🔄 awaiting approval ·
 | 6.2 | README & deploy | ✅ | |
 | 7.1 | Google Sheets product source (optional) | ✅ | |
 | 8.1 | Apps Script backend foundation | ✅ | |
-| 8.2 | Public site reads from the Sheet | 🔄 | |
-| 8.3 | Admin login & dashboard shell | ⬜ | |
+| 8.2 | Public site reads from the Sheet | ✅ | |
+| 8.3 | Admin login & dashboard shell | 🔄 | |
 | 8.4 | Product management | ⬜ | |
 | 8.5 | Order tracking & best-sellers | ⬜ | |
 | 8.6 | Contact messages | ⬜ | |

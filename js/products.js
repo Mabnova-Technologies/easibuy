@@ -1,5 +1,6 @@
-// Products: load data/products.json and render cards into #product-grid.
-// Later steps hook in via data-id on each card and the module-level allProducts.
+// Products: load the catalog (admin dashboard API, else data/products.json) and
+// render cards into #product-grid. Hidden products never reach the site (the
+// API drops them); out-of-stock ones show an "Out of stock" badge.
 // cart.html also loads this file and reuses fetchProducts, formatPrice, createImage
 // and buildWhatsAppLink (the grid code below only runs when #product-grid exists).
 
@@ -376,93 +377,42 @@ function renderError() {
   grid.replaceChildren(box);
 }
 
-// Optional Google Sheets source (Step 7.1) ----------------------------------
-const SHEET_TIMEOUT_MS = 5000;
-const SHEET_CATEGORIES = Object.keys(CATEGORY_LABELS);
+// Product source (Step 8.2) ---------------------------------------------------
+// Admin dashboard catalog (loadCatalog in js/main.js, one request per visit)
+// when apiUrl is set and reachable, else data/products.json.
+const IMAGE_PATH_PATTERN = /^[a-z0-9][a-z0-9_\-./]*$/i;
 
-// Small CSV parser: handles quoted fields, commas, "" escapes, CRLF/LF newlines.
-function parseCsv(text) {
-  const rows = [];
-  let row = [];
-  let field = '';
-  let quoted = false;
-  const src = String(text).replace(/^\uFEFF/, '');
-  for (let i = 0; i < src.length; i += 1) {
-    const ch = src[i];
-    if (quoted) {
-      if (ch === '"') {
-        if (src[i + 1] === '"') { field += '"'; i += 1; } else quoted = false;
-      } else field += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') { row.push(field); field = ''; }
-    else if (ch === '\n' || ch === '\r') {
-      if (ch === '\r' && src[i + 1] === '\n') i += 1;
-      row.push(field); field = '';
-      rows.push(row); row = [];
-    } else field += ch;
-  }
-  if (field !== '' || row.length) { row.push(field); rows.push(row); }
-  return rows.filter((r) => r.some((cell) => cell.trim() !== ''));
+// Image: a site-relative path (images/...) or an https:// URL, else '' (fallback pattern).
+function cleanImage(value) {
+  if (typeof value !== 'string') return '';
+  const src = value.trim();
+  if (/^https:\/\/[^\s"'<>]+$/i.test(src)) return src;
+  if (IMAGE_PATH_PATTERN.test(src) && !src.includes('..') && !src.includes('//')) return src;
+  return '';
 }
 
-function slugify(text) {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+// Keeps only well-formed products from the API, with the fields the site uses.
+function normalizeCatalogProducts(list) {
+  return list
+    .filter((p) => p && typeof p.name === 'string' && p.name.trim()
+      && Object.prototype.hasOwnProperty.call(CATEGORY_LABELS, p.category)
+      && typeof p.price === 'number' && Number.isFinite(p.price) && p.price >= 0)
+    .map((p) => ({
+      id: p.id,
+      name: p.name.trim(),
+      category: p.category,
+      price: p.price,
+      description: typeof p.description === 'string' ? p.description : '',
+      image: cleanImage(p.image),
+      inStock: p.inStock !== false
+    }));
 }
 
-// Turns CSV text into a product array; rows that are not valid are skipped.
-function csvToProducts(text) {
-  const rows = parseCsv(text);
-  if (rows.length < 2) return [];
-  const headers = rows[0].map((h) => h.trim().toLowerCase());
-  const products = [];
-  rows.slice(1).forEach((cells, index) => {
-    const get = (key) => {
-      const col = headers.indexOf(key);
-      return col === -1 ? '' : (cells[col] || '').trim();
-    };
-    const name = get('name');
-    const category = get('category').toLowerCase();
-    const price = Number(get('price').replace(/[₦,\s]/g, ''));
-    if (!name || !SHEET_CATEGORIES.includes(category) || !Number.isFinite(price) || price < 0) return;
-    const slug = slugify(name) || `product-${index + 1}`;
-    products.push({
-      id: get('id') || slug,
-      name,
-      category,
-      price,
-      description: get('description'),
-      image: get('image') || `images/products/${slug}.webp`,
-      inStock: /^(true|yes|1)$/i.test(get('instock'))
-    });
-  });
-  return products;
-}
-
-// Returns products from the published sheet, or null when disabled/unusable.
-async function fetchSheetProducts() {
-  const url = typeof SITE_CONFIG !== 'undefined' && SITE_CONFIG.productsSheetUrl;
-  if (!url) return null;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SHEET_TIMEOUT_MS);
-  try {
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const products = csvToProducts(await response.text());
-    if (!products.length) throw new Error('No valid products in sheet');
-    return products;
-  } catch (error) {
-    console.warn('Google Sheet unavailable, using products.json:', error.message);
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// Returns the product list: the Google Sheet when configured, else products.json.
-// Shared by the shop grid and cart.html. Throws if neither source works.
+// Returns the product list: the admin dashboard catalog when available, else
+// products.json. Shared by the shop grid and cart.html. Throws if neither works.
 async function fetchProducts() {
-  const sheetProducts = await fetchSheetProducts();
-  if (sheetProducts) return sheetProducts;
+  const catalog = typeof loadCatalog === 'function' ? await loadCatalog() : null;
+  if (catalog) return normalizeCatalogProducts(catalog.products);
   const response = await fetch(PRODUCTS_URL);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data = await response.json();

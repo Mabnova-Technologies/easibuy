@@ -1,8 +1,11 @@
 // Single source of truth for seller details. Replace placeholders in Step 6.1.
 // Other files must read from SITE_CONFIG, never repeat these values.
+// When the admin dashboard is connected (apiUrl), non-empty values from the
+// Sheet's Settings tab override these at runtime (see loadCatalog in js/main.js).
 const SITE_CONFIG = {
   businessName: "Adaeze & Sons Trading",
   tagline: "Caps, Fabrics, Readymade & Luggage",
+  logoUrl: '',                     // optional https:// logo image; empty = diamond icon
   whatsappNumber: "2348012345678", // international format, no + or spaces
   phoneDisplay: "+234 801 234 5678",
   phoneLink: "+2348012345678",     // used in tel: links
@@ -11,10 +14,12 @@ const SITE_CONFIG = {
   country: "Nigeria",
   address: "Shop 12, Balogun Market, Lagos Island", // placeholder street address
   hours: "Mon to Sat, 8am to 6pm", // opening hours shown on the Contact page
+  // Footer social links: https:// URL, '#' = placeholder icon, '' = icon hidden.
+  facebookUrl: '#',
+  instagramUrl: '#',
+  tiktokUrl: '#',
+  xUrl: '',
   formspreeId: "YOUR_FORMSPREE_ID", // placeholder: form action = https://formspree.io/f/<id>
-  // Optional: link to a Google Sheet "published to the web" as CSV (see README).
-  // Leave empty ('') to use data/products.json only. If the sheet fails, the JSON is used.
-  productsSheetUrl: '',
   // Admin dashboard (see README, "Admin dashboard setup"). Public values only:
   // never put admin emails or secrets here (they live in Apps Script Script Properties).
   apiUrl: '',         // Apps Script web app URL, ends with /exec

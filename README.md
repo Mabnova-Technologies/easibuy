@@ -45,8 +45,12 @@ Open **`js/config.js`**. This is the only file you edit for contact details. The
 | `address` | Shop address | `"Shop 12, Balogun Market"` |
 | `hours` | Opening hours | `"Mon to Sat, 8am to 6pm"` |
 | `formspreeId` | Code that makes the Contact form send you email (see below) | `"xyzabcde"` |
+| `logoUrl` | Optional logo picture link (must start with `https://`). Empty shows the diamond icon | `''` |
+| `facebookUrl`, `instagramUrl`, `tiktokUrl` | Social page links for the footer icons (must start with `https://`). `'#'` shows a placeholder icon, `''` hides it | `'https://instagram.com/yourshop'` |
 
 Keep the quote marks and commas exactly as they are. Only change the text between the quotes.
+
+If the admin dashboard is connected (see [Google Sheets (optional)](#google-sheets-optional)), values filled in on the Sheet's **Settings** tab take priority over this file.
 
 **WhatsApp number tip:** a Nigerian number `0801 234 5678` becomes `2348012345678` (drop the first 0, add 234 at the front).
 
@@ -206,19 +210,14 @@ Do these once you know your final web address (for example `https://www.yourshop
 
 ## Google Sheets (optional)
 
-You can edit products in a Google Sheet instead of the JSON file.
+You can manage products and business details from a Google Sheet instead of editing files. This is done through the **admin dashboard**: follow [Admin dashboard setup](#admin-dashboard-setup) below.
 
-1. Make a sheet with these headings in row 1, in any order: `id`, `name`, `category`, `price`, `description`, `image`, `inStock`.
-   - `category` must be `caps`, `fabrics`, `readymade` or `luggage`.
-   - `price` can be `15000` or `₦15,000`.
-   - `inStock` is `TRUE` or `FALSE` (`yes`/`1` also work).
-   - `image` can be left blank (the site then looks for `images/products/<product-name>.webp`).
-   - Rows without a name or a valid category/price are ignored.
-2. In Google Sheets: **File > Share > Publish to web**, choose the sheet tab and **Comma-separated values (.csv)**, then **Publish**. Copy the link.
-3. Paste the link into `productsSheetUrl` in `js/config.js`.
-4. Changes in the sheet can take a few minutes to appear on the site.
+Once `apiUrl` in `js/config.js` is filled in:
 
-If the sheet is empty or cannot be reached, the site automatically uses `data/products.json`. To switch the sheet off, set `productsSheetUrl: ''`.
+- Products come from the Sheet's **Products** tab. Rows with `visible` set to `FALSE` are hidden; rows with `inStock` set to `FALSE` show as "Out of stock".
+- Any value filled in on the **Settings** tab (business name, phone, WhatsApp, email, address, social links, logo) replaces the one in `js/config.js`. Empty values keep the `js/config.js` value, except social links: an empty link hides that icon.
+- Changes can take up to about 5 minutes to appear. A visitor who already has the site open sees them on their next visit (or after closing the tab).
+- If the Sheet cannot be reached, the site automatically uses `js/config.js` and `data/products.json`, so keep those files up to date as a backup.
 
 ---
 

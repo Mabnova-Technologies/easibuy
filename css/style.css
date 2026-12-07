@@ -309,6 +309,9 @@ html.js .reveal-right.is-visible { opacity: 1; transform: none; }
   border-radius: 999px 999px 10px 10px; /* tiny arch */
   box-shadow: inset 0 0 0 2px var(--gold);
 }
+/* Optional logo image from the admin dashboard (Step 8.2) replaces the icon. */
+.brand-mark.has-logo { background: transparent; box-shadow: none; overflow: hidden; }
+.brand-logo { width: 100%; height: 100%; object-fit: contain; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
 .brand-name {
   font-family: var(--font-display);
