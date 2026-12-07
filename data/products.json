@@ -72,6 +72,33 @@
     "inStock": false
   },
   {
+    "id": 13,
+    "name": "Agbada Set – Royal Blue (3 Piece)",
+    "category": "readymade",
+    "price": 95000,
+    "description": "Flowing three-piece agbada with inner kaftan and trousers, finished with neat embroidery. Ready to wear for weddings and big events.",
+    "image": "images/products/agbada-set-royal-blue.webp",
+    "inStock": true
+  },
+  {
+    "id": 14,
+    "name": "Senator Kaftan – Charcoal",
+    "category": "readymade",
+    "price": 35000,
+    "description": "Tailored senator kaftan and trousers in charcoal grey. Clean lines for church, office Fridays and owambe.",
+    "image": "images/products/senator-kaftan-charcoal.webp",
+    "inStock": true
+  },
+  {
+    "id": 15,
+    "name": "Ankara Gown – Orange Print",
+    "category": "readymade",
+    "price": 28000,
+    "description": "Ready-to-wear Ankara gown with a fitted bodice and flared skirt. Available in sizes 8 to 16.",
+    "image": "images/products/ankara-gown-orange-print.webp",
+    "inStock": true
+  },
+  {
     "id": 9,
     "name": "Travel Bag – Large Waterproof",
     "category": "luggage",

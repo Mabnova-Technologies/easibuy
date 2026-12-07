@@ -152,11 +152,11 @@ function initNavbar() {
     });
   }
 
-  // Active link: by page file name (Shop is active when the #shop hash is present).
+  // Active link: by page file name (Shop is active on cart.html and when the #shop hash is present).
   const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
   const key = page === 'about.html' ? 'about'
     : page === 'contact.html' ? 'contact'
-    : location.hash === '#shop' ? 'shop' : 'home';
+    : page === 'cart.html' || location.hash === '#shop' ? 'shop' : 'home';
   nav.querySelectorAll('.nav-link').forEach((link) => {
     const on = link.dataset.nav === key;
     link.classList.toggle('active', on);

@@ -1,9 +1,12 @@
 // Products: load data/products.json and render cards into #product-grid.
 // Later steps hook in via data-id on each card and the module-level allProducts.
+// cart.html also loads this file and reuses fetchProducts, formatPrice, createImage
+// and buildWhatsAppLink (the grid code below only runs when #product-grid exists).
 
 const PRODUCTS_URL = 'data/products.json';
-const PATTERN_BY_CATEGORY = { caps: 'pattern-kente', fabrics: 'pattern-adire', luggage: 'pattern-ankara' };
-const CATEGORY_LABELS = { caps: 'Caps', fabrics: 'Fabrics', luggage: 'Luggage' };
+const PATTERN_BY_CATEGORY = { caps: 'pattern-kente', fabrics: 'pattern-adire', readymade: 'pattern-ankara', luggage: 'pattern-ankara' };
+// Key order here is the filter-pill order on index.html.
+const CATEGORY_LABELS = { caps: 'Caps', fabrics: 'Fabrics', readymade: 'Readymade', luggage: 'Luggage' };
 const SKELETON_COUNT = 8;
 
 let allProducts = [];
@@ -16,11 +19,19 @@ function formatPrice(amount) {
   return `₦${priceFormatter.format(amount)}`;
 }
 
-// Builds the WhatsApp order link for a product (number from SITE_CONFIG).
-// Global so the product modal (Step 3.6) can reuse it.
-function buildWhatsAppLink(product) {
-  const message = `Hello, I'm interested in "${product.name}" (${formatPrice(product.price)}). Is it available?`;
+// Builds the WhatsApp order link for a product and quantity (number from SITE_CONFIG).
+// Used by the order confirmation page (cart.html).
+function buildWhatsAppLink(product, quantity = 1) {
+  const unit = formatPrice(product.price);
+  const message = quantity > 1
+    ? `Hello, I'd like to order ${quantity} x "${product.name}" (${unit} each, ${formatPrice(product.price * quantity)} total). Is it available?`
+    : `Hello, I'd like to order "${product.name}" (${unit}). Is it available?`;
   return `https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(message)}`;
+}
+
+// Order buttons on cards and in the modal go to the confirmation page first.
+function buildCartLink(product) {
+  return `cart.html?id=${encodeURIComponent(product.id)}`;
 }
 
 function getGrid() {
@@ -93,14 +104,13 @@ function createCard(product) {
   price.className = 'product-price';
   price.textContent = formatPrice(product.price);
 
+  // Goes to cart.html to confirm quantity; WhatsApp opens from there.
   const order = document.createElement('a');
-  order.className = 'btn-brand btn-whatsapp product-order';
-  order.href = buildWhatsAppLink(product);
-  order.target = '_blank';
-  order.rel = 'noopener';
-  // " on WhatsApp" is hidden on small phones so the label fits a half-width card.
-  order.innerHTML = '<i class="bi bi-whatsapp" aria-hidden="true"></i> <span>Order<span class="product-order-extra"> on WhatsApp</span></span>';
-  order.setAttribute('aria-label', `Order ${product.name} on WhatsApp`);
+  order.className = 'btn-brand product-order';
+  order.href = buildCartLink(product);
+  // " now" is hidden on small phones so the label fits a half-width card.
+  order.innerHTML = '<i class="bi bi-bag-check" aria-hidden="true"></i> <span>Order<span class="product-order-extra"> now</span></span>';
+  order.setAttribute('aria-label', `Order ${product.name}`);
 
   body.append(name, desc, price, order);
   card.append(media, body);
@@ -294,7 +304,7 @@ function fillProductModal(product) {
   const actions = document.createElement('div');
   actions.className = 'product-modal-actions';
   actions.append(
-    createOrderButton(buildWhatsAppLink(product), 'bi-whatsapp', 'Order on WhatsApp', 'btn-whatsapp', true),
+    createOrderButton(buildCartLink(product), 'bi-bag-check', 'Order now', '', false),
     createOrderButton(`tel:${SITE_CONFIG.phoneLink}`, 'bi-telephone', 'Call us', 'btn-brand-gold', false),
     createOrderButton(buildEmailLink(product), 'bi-envelope', 'Email us', 'btn-brand-outline', false)
   );
@@ -315,7 +325,7 @@ function initProductModal() {
   const grid = getGrid();
   if (!grid) return;
   grid.addEventListener('click', (event) => {
-    if (event.target.closest('.product-order')) return; // WhatsApp link opens directly
+    if (event.target.closest('.product-order')) return; // Order link goes to cart.html
     const card = event.target.closest('.product-card[data-id]');
     if (card) openProductModal(card.dataset.id);
   });
@@ -448,20 +458,22 @@ async function fetchSheetProducts() {
   }
 }
 
+// Returns the product list: the Google Sheet when configured, else products.json.
+// Shared by the shop grid and cart.html. Throws if neither source works.
+async function fetchProducts() {
+  const sheetProducts = await fetchSheetProducts();
+  if (sheetProducts) return sheetProducts;
+  const response = await fetch(PRODUCTS_URL);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const data = await response.json();
+  if (!Array.isArray(data)) throw new Error('Invalid product data');
+  return data;
+}
+
 async function loadProducts() {
   renderSkeleton();
   try {
-    const sheetProducts = await fetchSheetProducts();
-    if (sheetProducts) {
-      allProducts = sheetProducts;
-      applyFilters();
-      return;
-    }
-    const response = await fetch(PRODUCTS_URL);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json();
-    if (!Array.isArray(data)) throw new Error('Invalid product data');
-    allProducts = data;
+    allProducts = await fetchProducts();
     applyFilters();
   } catch (error) {
     console.error('Could not load products:', error);

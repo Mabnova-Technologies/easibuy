@@ -1,8 +1,8 @@
 # Product Catalogue Website
 
-A simple website for a seller of **caps, fabrics and luggage**. Visitors browse the products, search and filter them, then order by tapping a button that opens **WhatsApp** with the product name already typed in. There is also a Contact page with a message form, phone and email.
+A simple website for a seller of **caps, fabrics, readymade clothes and luggage**. Visitors browse the products, search and filter them, then tap **Order now**. That opens a short order page (`cart.html`) where they choose a quantity, see the total, and tap **Order on WhatsApp**, which opens WhatsApp with the product, quantity and total already typed in. There is also a Contact page with a message form, phone and email.
 
-There is no shop checkout, no payment and no database. It is just a folder of files, so it is cheap and easy to host.
+There is no payment and no database: the order page only confirms one item before WhatsApp. It is just a folder of files, so it is cheap and easy to host.
 
 ---
 
@@ -80,7 +80,7 @@ Products live in **`data/products.json`**. Each product looks like this:
 |---|---|
 | `id` | A unique number. Never reuse one. |
 | `name` | Product name (also used in the WhatsApp message). |
-| `category` | Must be exactly `"caps"`, `"fabrics"` or `"luggage"` (lowercase). |
+| `category` | Must be exactly `"caps"`, `"fabrics"`, `"readymade"` or `"luggage"` (lowercase). |
 | `price` | A plain number in Naira. Write `6500`, not `₦6,500` and not `"6500"`. |
 | `description` | One or two sentences. |
 | `image` | Path to the picture (see below). |
@@ -190,10 +190,12 @@ Do these once you know your final web address (for example `https://www.yourshop
 
 | File or folder | Purpose |
 |---|---|
-| `index.html`, `about.html`, `contact.html` | The three pages |
+| `index.html`, `about.html`, `contact.html` | The main pages |
+| `cart.html` | Order page: one product, quantity and total, then WhatsApp |
 | `css/style.css` | Look and colours |
 | `js/config.js` | **Your contact details** |
 | `js/products.js` | Shows, filters and searches products |
+| `js/cart.js` | The order page (`cart.html`) |
 | `js/main.js` | Menu, footer, contact form behaviour |
 | `data/products.json` | **Your product list** |
 | `images/` | Pictures (product photos go in `images/products/`) |
@@ -206,7 +208,7 @@ Do these once you know your final web address (for example `https://www.yourshop
 You can edit products in a Google Sheet instead of the JSON file.
 
 1. Make a sheet with these headings in row 1, in any order: `id`, `name`, `category`, `price`, `description`, `image`, `inStock`.
-   - `category` must be `caps`, `fabrics` or `luggage`.
+   - `category` must be `caps`, `fabrics`, `readymade` or `luggage`.
    - `price` can be `15000` or `₦15,000`.
    - `inStock` is `TRUE` or `FALSE` (`yes`/`1` also work).
    - `image` can be left blank (the site then looks for `images/products/<product-name>.webp`).

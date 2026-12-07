@@ -4,7 +4,7 @@ Instructions for Claude Code when working in this repository.
 
 ## Project summary
 
-A simple product-catalogue website for a Nigerian businessman who sells **caps, fabrics (textiles) and luggage**. Customers browse products and order by contacting the seller on **WhatsApp, phone or email**. There is **no payment gateway, no cart, no checkout, no backend**.
+A simple product-catalogue website for a Nigerian businessman who sells **caps, fabrics (textiles) and luggage**. Customers browse products and order by contacting the seller on **WhatsApp, phone or email**. Categories: caps, fabrics, readymade, luggage. A product's Order button opens a one-item **order confirmation page** (`cart.html`: quantity + total) whose button opens WhatsApp. There is **no payment gateway, no multi-item cart, no checkout, no backend**.
 
 Full details: see `Project-brief.md`. Build order: see `Implementation-guide.md`.
 
@@ -53,9 +53,11 @@ Rules:
 /index.html
 /about.html
 /contact.html
+/cart.html          # one-item order confirmation, then WhatsApp
 /css/style.css
 /js/config.js        # seller contact details (phone, WhatsApp, email)
 /js/products.js      # loading, rendering, filtering, searching products
+/js/cart.js          # order confirmation page (reuses products.js helpers)
 /js/main.js          # navbar, general page behaviour
 /data/products.json
 /images/             # logo, hero photo, product images (WebP preferred)
