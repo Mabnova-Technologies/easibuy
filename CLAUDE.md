@@ -65,6 +65,7 @@ Rules:
 /js/admin.js         # admin dashboard
 /apps-script/Code.gs # backend source, pasted into the Sheet's Apps Script editor
 /vercel.json         # Vercel response headers (admin page anti-framing)
+/docs/               # guides (admin-setup-guide.md + .pdf)
 /data/products.json
 /images/             # logo, hero photo, product images (WebP preferred)
 ```

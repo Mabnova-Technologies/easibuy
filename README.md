@@ -235,6 +235,8 @@ Once `apiUrl` in `js/config.js` is filled in:
 
 ## Admin dashboard setup
 
+> A fuller step-by-step version of this section, written for this site's Vercel deployment and with a test checklist and troubleshooting table, is in [docs/admin-setup-guide.md](docs/admin-setup-guide.md) (also as a [PDF](docs/admin-setup-guide.pdf)).
+
 The admin dashboard lets you manage products, stock, order requests, messages and business details from a web page instead of editing files. Behind it is a **Google Sheet** (your database) and a small **Google Apps Script** program (the file `apps-script/Code.gs`) that runs inside that Sheet. You do this setup **once**. It takes about 30 minutes.
 
 Use the Google account that should own the shop data (for example the business Gmail) for every step below.
