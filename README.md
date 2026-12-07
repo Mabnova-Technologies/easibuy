@@ -327,6 +327,8 @@ Both values are safe to be public. Never put admin email addresses in any websit
 
 Paste your Web app URL into the browser with `?action=getCatalog` added to the end, for example `https://script.google.com/macros/s/.../exec?action=getCatalog`. You should see text starting with `{"ok":true,"data":{"products":[`.
 
+Then open `admin.html` on your website (for example `https://www.yourshop.com/admin.html`) and click **Sign in with Google**. An account listed in `ADMIN_EMAILS` sees the dashboard; any other account sees **Access denied**. The admin page is not linked from the shop's menu, so bookmark it.
+
 ### After changing `Code.gs` later
 
 Pasting new code is not enough; you must publish a new version, otherwise the old code keeps running:

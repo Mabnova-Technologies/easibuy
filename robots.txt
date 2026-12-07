@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+# Private admin page (also has a noindex meta tag)
+Disallow: /admin.html
 
 # TODO (deploy): add  Sitemap: https://YOUR-DOMAIN.example/sitemap.xml

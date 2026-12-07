@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en-NG">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin | Shop dashboard</title>
+  <!-- Private admin page: never in search results, the sitemap or the public navbar -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#2B1810">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232B1810'/%3E%3Cpath d='M14 54V30a18 18 0 0 1 36 0v24h-8V30a10 10 0 0 0-20 0v24z' fill='%23E4A11B'/%3E%3Crect x='28' y='44' width='8' height='10' fill='%23C1440E'/%3E%3C/svg%3E">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/style.css" rel="stylesheet">
+</head>
+<body class="page-admin">
+  <header class="admin-header">
+    <div class="container-fluid admin-header-inner">
+      <div class="admin-brand">
+        <span class="brand-mark" aria-hidden="true"><i class="bi bi-diamond-fill"></i></span>
+        <span class="brand-text">
+          <span class="brand-name">Admin dashboard</span>
+          <span class="brand-tagline" id="admin-business-name"></span>
+        </span>
+      </div>
+      <!-- Shown only after the server confirms the admin (whoami) -->
+      <div class="admin-account" id="admin-account" hidden>
+        <span class="admin-account-label">Signed in as</span>
+        <span class="admin-account-email" id="admin-email"></span>
+        <button type="button" class="btn btn-sm admin-signout" id="signout-btn">
+          <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out
+        </button>
+      </div>
+    </div>
+    <div class="divider-kente" role="presentation"></div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <!-- Sign-in screen (also used for "not set up", "access denied" and "expired") -->
+    <section class="admin-signin pattern-adire" id="signin-view" aria-labelledby="signin-title">
+      <div class="admin-signin-card">
+        <span class="admin-signin-icon" aria-hidden="true"><i class="bi bi-shield-lock"></i></span>
+        <h1 id="signin-title" class="admin-signin-title">Admin sign in</h1>
+        <p class="admin-signin-lead" id="signin-lead">Sign in with the Google account the shop owner added as an admin.</p>
+
+        <div class="admin-status" id="signin-status" role="status" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          <span id="signin-status-text">Loading...</span>
+        </div>
+
+        <div class="admin-alert" id="signin-message" role="alert" hidden></div>
+
+        <div class="admin-gsi" id="gsi-wrap" hidden>
+          <div id="gsi-button"></div>
+        </div>
+        <p class="admin-gsi-error" id="gsi-error" hidden>
+          <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+          Google sign-in could not load. Check your internet connection, turn off any content blocker for this page, then reload.
+        </p>
+
+        <button type="button" class="btn-brand btn-brand-outline admin-retry" id="retry-btn" hidden>
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Try again
+        </button>
+
+        <noscript><p class="admin-alert admin-alert--error">The admin dashboard needs JavaScript. Please turn it on and reload.</p></noscript>
+
+        <a class="admin-back" href="index.html"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to the shop</a>
+      </div>
+    </section>
+
+    <!-- Dashboard shell: stays hidden until whoami succeeds -->
+    <div class="admin-shell" id="dashboard" hidden>
+      <nav class="admin-nav" aria-label="Dashboard sections">
+        <div class="admin-tabs" role="tablist" id="admin-tabs">
+          <button type="button" class="admin-tab" role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview" aria-selected="true">
+            <i class="bi bi-speedometer2" aria-hidden="true"></i><span>Overview</span>
+          </button>
+          <button type="button" class="admin-tab" role="tab" id="tab-products" data-tab="products" aria-controls="panel-products" aria-selected="false" tabindex="-1">
+            <i class="bi bi-box-seam" aria-hidden="true"></i><span>Products</span>
+          </button>
+          <button type="button" class="admin-tab" role="tab" id="tab-orders" data-tab="orders" aria-controls="panel-orders" aria-selected="false" tabindex="-1">
+            <i class="bi bi-receipt" aria-hidden="true"></i><span>Orders</span>
+          </button>
+          <button type="button" class="admin-tab" role="tab" id="tab-messages" data-tab="messages" aria-controls="panel-messages" aria-selected="false" tabindex="-1">
+            <i class="bi bi-envelope" aria-hidden="true"></i><span>Messages</span>
+          </button>
+          <button type="button" class="admin-tab" role="tab" id="tab-settings" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">
+            <i class="bi bi-gear" aria-hidden="true"></i><span>Settings</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="admin-content">
+        <!-- Shown about 5 minutes before the Google sign-in runs out -->
+        <div class="admin-alert admin-alert--warning admin-session-warning" id="session-warning" role="status" hidden>
+          <p class="mb-2" id="session-warning-text"></p>
+          <div id="renew-button"></div>
+        </div>
+
+        <section class="admin-panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="-1">
+          <h2 class="admin-panel-title">Overview</h2>
+          <div class="admin-placeholder">
+            <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+            <p class="admin-placeholder-title">Coming in Step 8.5</p>
+            <p class="mb-0">Totals, open order requests and your best sellers will show here.</p>
+          </div>
+        </section>
+
+        <section class="admin-panel" role="tabpanel" id="panel-products" aria-labelledby="tab-products" tabindex="-1" hidden>
+          <h2 class="admin-panel-title">Products</h2>
+          <div class="admin-placeholder">
+            <i class="bi bi-box-seam" aria-hidden="true"></i>
+            <p class="admin-placeholder-title">Coming in Step 8.4</p>
+            <p class="mb-0">Add, edit and hide products, and mark them in or out of stock.</p>
+          </div>
+        </section>
+
+        <section class="admin-panel" role="tabpanel" id="panel-orders" aria-labelledby="tab-orders" tabindex="-1" hidden>
+          <h2 class="admin-panel-title">Orders</h2>
+          <div class="admin-placeholder">
+            <i class="bi bi-receipt" aria-hidden="true"></i>
+            <p class="admin-placeholder-title">Coming in Step 8.5</p>
+            <p class="mb-0">Order requests from WhatsApp, marked Completed or Cancelled.</p>
+          </div>
+        </section>
+
+        <section class="admin-panel" role="tabpanel" id="panel-messages" aria-labelledby="tab-messages" tabindex="-1" hidden>
+          <h2 class="admin-panel-title">Messages</h2>
+          <div class="admin-placeholder">
+            <i class="bi bi-envelope" aria-hidden="true"></i>
+            <p class="admin-placeholder-title">Coming in Step 8.6</p>
+            <p class="mb-0">Messages sent from the Contact page.</p>
+          </div>
+        </section>
+
+        <section class="admin-panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="-1" hidden>
+          <h2 class="admin-panel-title">Settings</h2>
+          <div class="admin-placeholder">
+            <i class="bi bi-gear" aria-hidden="true"></i>
+            <p class="admin-placeholder-title">Coming in Step 8.7</p>
+            <p class="mb-0">Business name, logo, WhatsApp number, contact details and social links.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- No js/main.js or js/products.js here: the admin page has no public navbar, footer or catalog. -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+  <script src="https://accounts.google.com/gsi/client" id="gsi-client" async></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/admin.js" defer></script>
+</body>
+</html>
