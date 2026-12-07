@@ -59,12 +59,22 @@ const PUBLIC_SETTING_KEYS = [
 
 const IMAGE_FOLDER_NAME = 'Shop product images';
 
+// Product images uploaded from the dashboard (uploadImage).
+const IMAGE_MIME_EXTENSIONS = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;                              // ~2 MB after decoding
+const MAX_IMAGE_BASE64_LENGTH = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 4;
+// Public URL of a Drive image shared "anyone with the link". NOT an official
+// Google API: if Google changes it, update this one place (see driveImageUrl_).
+const DRIVE_IMAGE_URL_PREFIX = 'https://lh3.googleusercontent.com/d/';
+
+const PRODUCT_LIMITS = { name: 120, description: 1000, image: 500, maxPrice: 100000000 };
+
 const CATALOG_CACHE_KEY = 'catalog_v1';
 const CATALOG_CACHE_SECONDS = 300;          // ~5 minutes
 const CACHE_MAX_VALUE_LENGTH = 90000;       // CacheService values must stay under 100 KB
 const TOKEN_CACHE_MAX_SECONDS = 21600;      // CacheService maximum (6 hours)
 
-const MAX_BODY_LENGTH = 8 * 1024 * 1024;    // leaves room for image uploads later
+const MAX_BODY_LENGTH = 8 * 1024 * 1024;    // room for a ~2 MB picture as base64 (uploadImage)
 const MAX_ID_TOKEN_LENGTH = 4096;
 const LOCK_TIMEOUT_MS = 10000;
 
@@ -83,7 +93,13 @@ const IMPORT_PRODUCTS = [
 
 const ACTIONS = {
   getCatalog: { access: 'public', handler: actionGetCatalog_ },
-  whoami: { access: 'admin', handler: actionWhoami_ }
+  whoami: { access: 'admin', handler: actionWhoami_ },
+  listProducts: { access: 'admin', handler: actionListProducts_ },
+  saveProduct: { access: 'admin', write: true, handler: actionSaveProduct_ },
+  deleteProduct: { access: 'admin', write: true, handler: actionDeleteProduct_ },
+  setStock: { access: 'admin', write: true, handler: actionSetStock_ },
+  // Saves to Drive only (the Sheet changes when the product is saved).
+  uploadImage: { access: 'admin', handler: actionUploadImage_ }
 };
 
 // ===== 3. Web app entry points and router ===================================
@@ -156,7 +172,7 @@ function parsePostBody_(e) {
 /**
  * Error whose message is safe to show to the user.
  * code: BAD_REQUEST | UNAUTHORISED | FORBIDDEN | NOT_CONFIGURED |
- *       AUTH_UNAVAILABLE | BUSY | SERVER_ERROR
+ *       NOT_FOUND | AUTH_UNAVAILABLE | BUSY | SERVER_ERROR
  */
 class ApiError extends Error {
   constructor(message, code) {
@@ -358,38 +374,65 @@ function cleanString_(value, field, maxLength, required) {
   return s;
 }
 
-/** Image: empty, a site-relative path (images/...) or an https:// URL. */
+/** Image: empty, a site picture path (images/...) or an https:// URL. */
 function cleanImage_(value) {
-  const s = cleanString_(value, 'Image', 500, false);
+  const s = cleanString_(value, 'Image', PRODUCT_LIMITS.image, false);
   if (s === '') return '';
   if (/^https:\/\/[^\s"'<>]+$/i.test(s)) return s;
-  if (/^[a-z0-9][a-z0-9_\-./]*$/i.test(s) && s.indexOf('..') === -1 && s.indexOf('//') === -1) return s;
-  throw new ApiError('Image must be a picture path or an https:// link.', 'BAD_REQUEST');
+  if (/^images\/[a-z0-9_\-./]+$/i.test(s) && s.indexOf('..') === -1 && s.indexOf('//') === -1) return s;
+  throw new ApiError('Image must be a picture path starting with images/ or an https:// link.', 'BAD_REQUEST');
+}
+
+/** Yes/no field: true/false (or "true"/"false"/"yes"/"no"/1/0); empty = fallback. */
+function cleanBool_(value, field, fallback) {
+  if (value === true || value === false) return value;
+  if (value === null || value === undefined) return fallback;
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    throw new ApiError(field + ' must be yes or no.', 'BAD_REQUEST');
+  }
+  const s = String(value).trim().toLowerCase();
+  if (s === '') return fallback;
+  if (s === 'true' || s === 'yes' || s === '1') return true;
+  if (s === 'false' || s === 'no' || s === '0') return false;
+  throw new ApiError(field + ' must be yes or no.', 'BAD_REQUEST');
 }
 
 /** Validates product input and returns a clean object (no id handling). */
 function validateProduct_(input) {
-  if (!input || typeof input !== 'object') {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new ApiError('Product data is missing.', 'BAD_REQUEST');
   }
-  const name = cleanString_(input.name, 'Name', 120, true);
+  const name = cleanString_(input.name, 'Name', PRODUCT_LIMITS.name, true);
   const category = cleanString_(input.category, 'Category', 20, true).toLowerCase();
   if (CATEGORIES.indexOf(category) === -1) {
     throw new ApiError('Category must be one of: ' + CATEGORIES.join(', ') + '.', 'BAD_REQUEST');
   }
-  const price = Number(input.price);
-  if (input.price === '' || input.price === null || !isFinite(price) || price < 0 || price > 100000000) {
-    throw new ApiError('Price must be a number in Naira (0 or more).', 'BAD_REQUEST');
+  const rawPrice = typeof input.price === 'string' ? input.price.trim() : input.price;
+  const price = Number(rawPrice);
+  if ((typeof rawPrice !== 'number' && typeof rawPrice !== 'string') || rawPrice === '' ||
+      !isFinite(price) || price < 0 || price > PRODUCT_LIMITS.maxPrice) {
+    throw new ApiError('Price must be a number in Naira, from 0 to 100,000,000.', 'BAD_REQUEST');
   }
   return {
     name: name,
     category: category,
     price: Math.round(price),
-    description: cleanString_(input.description, 'Description', 1000, false),
+    description: cleanString_(input.description, 'Description', PRODUCT_LIMITS.description, false),
     image: cleanImage_(input.image),
-    inStock: toBool_(input.inStock, true),
-    visible: toBool_(input.visible, true)
+    inStock: cleanBool_(input.inStock, 'In stock', true),
+    visible: cleanBool_(input.visible, 'Visible', true)
   };
+}
+
+/**
+ * Product id sent by the dashboard: a positive whole number (or the text id of
+ * a row typed into the Sheet by hand). Rows are always found by this id inside
+ * the lock, never by a row number from the browser.
+ */
+function cleanProductId_(value) {
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) return String(value);
+  if (typeof value === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(value.trim())) return value.trim();
+  throw new ApiError('Product id is missing or not valid.', 'BAD_REQUEST');
 }
 
 // ===== 8. Public actions ====================================================
@@ -464,6 +507,272 @@ function readPublicSettings_() {
 
 function actionWhoami_(data, ctx) {
   return { email: ctx.admin.email };
+}
+
+// ----- Products (Step 8.4) -----
+
+/** All products, including hidden ones, for the dashboard. */
+function actionListProducts_() {
+  return { products: readSheetObjects_(SHEETS.products).map(productFromRow_) };
+}
+
+/**
+ * { product: { id?, name, category, price, description, image, inStock, visible } }
+ * No id = create (the server picks the next id), id = update that product.
+ */
+function actionSaveProduct_(data) {
+  const input = data.product;
+  const clean = validateProduct_(input);
+  const hasId = input.id !== undefined && input.id !== null && input.id !== '';
+  const id = hasId ? cleanProductId_(input.id) : null;
+
+  return withLock_(function () {
+    const sheet = getSheet_(SHEETS.products);
+    const columns = getColumnMap_(sheet, HEADERS.Products);
+    const rows = readSheetObjects_(SHEETS.products);
+    const now = new Date();
+    const values = {
+      name: safeCell_(clean.name),
+      category: clean.category,
+      price: clean.price,
+      description: safeCell_(clean.description),
+      image: safeCell_(clean.image),
+      inStock: clean.inStock,
+      visible: clean.visible,
+      updatedAt: now
+    };
+
+    let savedId;
+    if (id === null) {
+      savedId = nextProductId_(rows);
+      values.id = savedId;
+      writeCells_(sheet, sheet.getLastRow() + 1, columns, values);
+    } else {
+      const found = findProductRow_(rows, id);
+      savedId = found.id;
+      writeCells_(sheet, found._row, columns, values);
+    }
+    return productFromRow_(Object.assign({}, clean, { id: savedId, updatedAt: now }));
+  });
+}
+
+/** { id }. Removes the row. The picture stays in the Drive folder. */
+function actionDeleteProduct_(data) {
+  const id = cleanProductId_(data.id);
+  return withLock_(function () {
+    const sheet = getSheet_(SHEETS.products);
+    const found = findProductRow_(readSheetObjects_(SHEETS.products), id);
+    if (sheet.getMaxRows() <= sheet.getFrozenRows() + 1) {
+      // Sheets cannot delete the last unfrozen row: empty it instead (empty rows are skipped).
+      sheet.getRange(found._row, 1, 1, sheet.getLastColumn()).clearContent();
+    } else {
+      sheet.deleteRow(found._row);
+    }
+    return { id: productFromRow_(found).id };
+  });
+}
+
+/** { id, inStock: true|false } */
+function actionSetStock_(data) {
+  const id = cleanProductId_(data.id);
+  if (typeof data.inStock !== 'boolean') {
+    throw new ApiError('In stock must be yes or no.', 'BAD_REQUEST');
+  }
+  return withLock_(function () {
+    const sheet = getSheet_(SHEETS.products);
+    const columns = getColumnMap_(sheet, HEADERS.Products);
+    const found = findProductRow_(readSheetObjects_(SHEETS.products), id);
+    const now = new Date();
+    writeCells_(sheet, found._row, columns, { inStock: data.inStock, updatedAt: now });
+    return productFromRow_(Object.assign({}, found, { inStock: data.inStock, updatedAt: now }));
+  });
+}
+
+/** Sheet row -> product for the dashboard (never includes _row). */
+function productFromRow_(row) {
+  const key = idKey_(row.id);
+  const price = Number(row.price);
+  const updated = row.updatedAt;
+  return {
+    id: /^\d+$/.test(key) ? Number(key) : key,
+    name: cellText_(row.name),
+    category: cellText_(row.category).toLowerCase(),
+    price: row.price !== '' && row.price !== null && isFinite(price) ? price : null,
+    description: cellText_(row.description),
+    image: cellText_(row.image),
+    inStock: toBool_(row.inStock, true),
+    visible: toBool_(row.visible, true),
+    updatedAt: Object.prototype.toString.call(updated) === '[object Date]'
+      ? (isNaN(updated.getTime()) ? '' : updated.toISOString())
+      : cellText_(updated)
+  };
+}
+
+function cellText_(value) {
+  return value === null || value === undefined ? '' : String(value).trim();
+}
+
+/** Comparable id: 5, "5" and "5.0" all become "5". */
+function idKey_(value) {
+  const s = cellText_(value);
+  return /^\d+(\.0+)?$/.test(s) ? String(Number(s)) : s;
+}
+
+/** The one row with this id (looked up fresh inside the lock). */
+function findProductRow_(rows, id) {
+  const key = idKey_(id);
+  const matches = rows.filter(function (row) { return idKey_(row.id) === key; });
+  if (matches.length === 0) {
+    throw new ApiError('This product no longer exists. Reload the list and try again.', 'NOT_FOUND');
+  }
+  if (matches.length > 1) {
+    throw new ApiError('Two products share the id ' + key + '. Give each row its own id in the Products tab first.', 'BAD_REQUEST');
+  }
+  return matches[0];
+}
+
+function nextProductId_(rows) {
+  let max = 0;
+  rows.forEach(function (row) {
+    const n = Number(idKey_(row.id));
+    if (Number.isInteger(n) && n > max) max = n;
+  });
+  return max + 1;
+}
+
+/** Header name -> column number (1-based), checking the needed headers exist. */
+function getColumnMap_(sheet, required) {
+  const width = sheet.getLastColumn();
+  const headers = width > 0 ? sheet.getRange(1, 1, 1, width).getValues()[0] : [];
+  const map = {};
+  headers.forEach(function (h, i) {
+    const name = String(h).trim();
+    if (name && !map[name]) map[name] = i + 1;
+  });
+  required.forEach(function (name) {
+    if (!map[name]) {
+      throw new ApiError('The ' + sheet.getName() + ' tab is missing its "' + name + '" column.', 'NOT_CONFIGURED');
+    }
+  });
+  return map;
+}
+
+/**
+ * Writes only the given fields into one row, by header name, so other cells
+ * (extra columns, formulas) are left alone. Neighbouring columns go in one call.
+ */
+function writeCells_(sheet, rowNumber, columns, values) {
+  const cols = Object.keys(values)
+    .map(function (name) { return { col: columns[name], value: values[name] }; })
+    .sort(function (a, b) { return a.col - b.col; });
+  let i = 0;
+  while (i < cols.length) {
+    const run = [cols[i]];
+    while (i + run.length < cols.length && cols[i + run.length].col === cols[i].col + run.length) {
+      run.push(cols[i + run.length]);
+    }
+    sheet.getRange(rowNumber, cols[i].col, 1, run.length)
+      .setValues([run.map(function (c) { return c.value; })]);
+    i += run.length;
+  }
+}
+
+// ----- Image upload (Step 8.4) -----
+
+/**
+ * { fileName, mimeType, base64 } -> { url, fileId }
+ * Saves the picture in the Drive image folder and shares it
+ * "anyone with the link: view" so the public site can show it.
+ */
+function actionUploadImage_(data) {
+  const mimeType = typeof data.mimeType === 'string' ? data.mimeType.trim().toLowerCase() : '';
+  if (!Object.prototype.hasOwnProperty.call(IMAGE_MIME_EXTENSIONS, mimeType)) {
+    throw new ApiError('Pictures must be WebP, JPEG or PNG.', 'BAD_REQUEST');
+  }
+  const base64 = typeof data.base64 === 'string' ? data.base64 : '';
+  if (base64 === '') {
+    throw new ApiError('The picture is empty.', 'BAD_REQUEST');
+  }
+  if (base64.length > MAX_IMAGE_BASE64_LENGTH) {
+    throw new ApiError('The picture is too large (2 MB at most).', 'BAD_REQUEST');
+  }
+  if (base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
+    throw new ApiError('The picture could not be read.', 'BAD_REQUEST');
+  }
+
+  let bytes;
+  try {
+    bytes = Utilities.base64Decode(base64);
+  } catch (err) {
+    throw new ApiError('The picture could not be read.', 'BAD_REQUEST');
+  }
+  if (!bytes || bytes.length === 0) {
+    throw new ApiError('The picture is empty.', 'BAD_REQUEST');
+  }
+  if (bytes.length > MAX_IMAGE_BYTES) {
+    throw new ApiError('The picture is too large (2 MB at most).', 'BAD_REQUEST');
+  }
+  if (!imageBytesMatchType_(bytes, mimeType)) {
+    throw new ApiError('The file is not a real WebP, JPEG or PNG picture.', 'BAD_REQUEST');
+  }
+
+  const folder = getImageFolder_();
+  const blob = Utilities.newBlob(bytes, mimeType, cleanImageFileName_(data.fileName, mimeType));
+  const file = folder.createFile(blob);
+  try {
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (err) {
+    console.error('setSharing failed: ' + err);
+    try { file.setTrashed(true); } catch (ignore) { /* best effort */ }
+    throw new ApiError('Google Drive would not share the picture publicly, so it was not saved. Check your Drive sharing settings.', 'SERVER_ERROR');
+  }
+  const fileId = file.getId();
+  return { url: driveImageUrl_(fileId), fileId: fileId };
+}
+
+/** The only place that builds a public picture URL from a Drive file id. */
+function driveImageUrl_(fileId) {
+  return DRIVE_IMAGE_URL_PREFIX + encodeURIComponent(fileId);
+}
+
+function getImageFolder_() {
+  const folderId = getScriptProperty_('IMAGE_FOLDER_ID');
+  const notReady = new ApiError('Picture uploads are not set up yet. Run setup() again in Apps Script.', 'NOT_CONFIGURED');
+  if (!folderId) throw notReady;
+  try {
+    return DriveApp.getFolderById(folderId);
+  } catch (err) {
+    console.error('Image folder not found: ' + err);
+    throw notReady;
+  }
+}
+
+/** Checks the first bytes really are the declared picture type. */
+function imageBytesMatchType_(bytes, mimeType) {
+  const b = function (i) { return bytes[i] & 0xff; };
+  const text = function (start, value) {
+    for (let i = 0; i < value.length; i++) {
+      if (b(start + i) !== value.charCodeAt(i)) return false;
+    }
+    return true;
+  };
+  if (mimeType === 'image/jpeg') return bytes.length > 3 && b(0) === 0xff && b(1) === 0xd8 && b(2) === 0xff;
+  if (mimeType === 'image/png') return bytes.length > 8 && b(0) === 0x89 && text(1, 'PNG');
+  if (mimeType === 'image/webp') return bytes.length > 12 && text(0, 'RIFF') && text(8, 'WEBP');
+  return false;
+}
+
+/** "My Cap (1).JPG" -> "my-cap-1-20261207093000.webp" (letters, digits and dashes only). */
+function cleanImageFileName_(value, mimeType) {
+  const raw = typeof value === 'string' ? value.slice(0, 200) : '';
+  const base = raw
+    .replace(/\.[a-z0-9]{1,5}$/i, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'product';
+  const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+  return base + '-' + stamp + '.' + IMAGE_MIME_EXTENSIONS[mimeType];
 }
 
 // ===== 10. Catalog cache ====================================================
