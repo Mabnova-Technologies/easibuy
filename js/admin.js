@@ -3009,10 +3009,36 @@ function initSettings() {
 
 // --- Start ----------------------------------------------------------------------
 
+// Clickjacking guard: the dashboard only works as the top page, never inside
+// another site's frame. (A host header, X-Frame-Options: DENY, is stronger:
+// see README, "Security notes".)
+function isFramed() {
+  try {
+    return window.top !== window.self;
+  } catch (error) {
+    return true; // cannot even compare: assume a frame
+  }
+}
+
+function showFramedBlocked() {
+  currentScreen = 'setup';
+  els.signinLead.textContent = 'For your safety the dashboard does not work inside another page.';
+  setStatus('');
+  showMessage('error', 'Open the dashboard in its own tab',
+    'Type the address of this page (ending in /admin.html) into your browser and sign in there.');
+  els.gsiWrap.hidden = true;
+  els.retryBtn.hidden = true;
+}
+
 function initAdmin() {
   cacheElements();
   const config = getAdminConfig();
   els.adminBusinessName.textContent = config.businessName;
+
+  if (isFramed()) {
+    showFramedBlocked();
+    return;
+  }
 
   if (!config.apiUrl || !config.clientId) {
     showSetupNeeded();

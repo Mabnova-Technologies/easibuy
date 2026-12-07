@@ -17,7 +17,7 @@
  *
  * Requests: POST body is plain-text JSON { action, idToken?, ...data }
  * (no JSON Content-Type, so the browser sends no CORS preflight).
- * GET ?action=<name> is allowed for public actions only.
+ * GET ?action=<name> is allowed only for actions marked `get: true` (getCatalog).
  * Responses: { ok: true, data } or { ok: false, error, code }.
  *
  * Sections:
@@ -132,7 +132,9 @@ const CATALOG_CACHE_SECONDS = 300;          // ~5 minutes
 const CACHE_MAX_VALUE_LENGTH = 90000;       // CacheService values must stay under 100 KB
 const TOKEN_CACHE_MAX_SECONDS = 21600;      // CacheService maximum (6 hours)
 
-const MAX_BODY_LENGTH = 8 * 1024 * 1024;    // room for a ~2 MB picture as base64 (uploadImage)
+// Room for a 2 MB picture as base64 (~2.8 MB, uploadImage) plus the token.
+// Checked before anything else, so oversized junk is refused cheaply.
+const MAX_BODY_LENGTH = 3 * 1024 * 1024;
 const MAX_ID_TOKEN_LENGTH = 4096;
 const LOCK_TIMEOUT_MS = 10000;
 
@@ -148,9 +150,11 @@ const IMPORT_PRODUCTS = [
 // ===== 2. Action table ======================================================
 // access: 'public' (anyone) or 'admin' (requireAdmin runs first).
 // write:  true for admin actions that change the Sheet; clears the catalog cache.
+// get:    true if the action may also be called with GET (read-only public data).
+//         Everything else is POST only. Never mark an admin action get: true.
 
 const ACTIONS = {
-  getCatalog: { access: 'public', handler: actionGetCatalog_ },
+  getCatalog: { access: 'public', get: true, handler: actionGetCatalog_ },
   whoami: { access: 'admin', handler: actionWhoami_ },
   listProducts: { access: 'admin', handler: actionListProducts_ },
   saveProduct: { access: 'admin', write: true, handler: actionSaveProduct_ },
@@ -195,7 +199,7 @@ function handleRequest_(request, method) {
       throw new ApiError('Unknown action.', 'BAD_REQUEST');
     }
     const def = ACTIONS[name];
-    if (method === 'GET' && def.access !== 'public') {
+    if (method === 'GET' && (def.access !== 'public' || def.get !== true)) {
       throw new ApiError('This action must be sent as a POST request.', 'BAD_REQUEST');
     }
 
@@ -308,11 +312,19 @@ function verifyIdToken_(idToken) {
     }
   }
 
+  // Cheap first filter (no network): junk, expired or wrong-audience tokens are
+  // refused without spending the daily UrlFetch quota. NOT a security check on
+  // its own (the payload is not verified here): tokeninfo below decides.
+  if (!tokenLooksUsable_(idToken, clientId)) {
+    throw unauthorised_();
+  }
+
   let response;
   try {
     response = UrlFetchApp.fetch(TOKENINFO_URL + encodeURIComponent(idToken), { muteHttpExceptions: true });
   } catch (err) {
-    console.error('tokeninfo request failed: ' + err);
+    // The error text can include the request URL, which contains the token.
+    console.error('tokeninfo request failed: ' + String(err).replace(/id_token=[^\s&"']*/g, 'id_token=[hidden]'));
     throw new ApiError('Could not check your sign-in. Please try again.', 'AUTH_UNAVAILABLE');
   }
   if (response.getResponseCode() !== 200) {
@@ -341,6 +353,30 @@ function verifyIdToken_(idToken) {
     cache.put(cacheKey, JSON.stringify({ email: email, exp: exp, aud: clientId }), ttl);
   }
   return { email: email };
+}
+
+/**
+ * True if the token is shaped like a Google ID token (header.payload.signature)
+ * whose UNVERIFIED payload has our audience, a Google issuer and a future expiry.
+ * Only used to skip the tokeninfo request for tokens that would fail anyway.
+ */
+function tokenLooksUsable_(idToken, clientId) {
+  const parts = idToken.split('.');
+  if (parts.length !== 3 || !parts.every(function (p) { return /^[A-Za-z0-9_-]+$/.test(p); })) {
+    return false;
+  }
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '===='.slice(0, (4 - (base64.length % 4)) % 4);
+    const json = Utilities.newBlob(Utilities.base64Decode(padded)).getDataAsString('UTF-8');
+    const claims = JSON.parse(json);
+    const exp = Number(claims && claims.exp);
+    return claims.aud === clientId &&
+      GOOGLE_ISSUERS.indexOf(claims.iss) !== -1 &&
+      isFinite(exp) && exp * 1000 > Date.now();
+  } catch (err) {
+    return false;
+  }
 }
 
 function unauthorised_() {
@@ -815,7 +851,7 @@ function actionLogOrder_(data, ctx) {
     writeCells_(sheet, sheet.getLastRow() + 1, columns, {
       id: id,
       createdAt: now,
-      productId: product.id,
+      productId: safeCell_(product.id), // a hand-typed text id could start with -
       productName: safeCell_(product.name),
       quantity: quantity,
       unitPrice: product.price,

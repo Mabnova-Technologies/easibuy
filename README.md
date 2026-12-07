@@ -366,6 +366,135 @@ The Web app URL stays the same, so `js/config.js` does not need to change. (Choo
 
 **Updating to the version with contact messages:** follow the 4 steps above. Running `setup` adds the `email` and `phone` columns to the **Messages** tab and asks for the new **Send email as you** permission. Optionally add `NOTIFY_EMAIL` and `SITE_URL` (Step 6). Then send yourself a test message from the Contact page (section 7 checklist).
 
+## Using the admin dashboard
+
+The dashboard is a private page of your website. There you manage your products, order requests, messages and business details. Open it by adding **/admin.html** to your website address, for example **www.yourshop.com/admin.html**. It is not in the shop's menu, so save it as a bookmark on your phone.
+
+### Signing in
+
+1. Open the dashboard page.
+2. Tap **Sign in with Google** and choose your Google account.
+3. Wait a few seconds. You see the **Overview** tab, and your email at the top.
+4. When you finish, tap **Sign out**, especially on a shared phone or computer.
+
+What the messages on the sign-in screen mean:
+
+- **Access denied**: this Google account is not on the admin list. Tap the Google button again and pick the right account, or ask the owner to add this email (see "Adding or removing an admin" below).
+- **Please sign in again**: your sign-in has ended. A Google sign-in lasts about one hour. Tap the Google button to carry on. A few minutes before the hour is up, a notice at the top lets you sign in again without losing your place.
+- **Could not sign you in**: the internet or Google was slow. Tap **Try again**.
+- **Open the dashboard in its own tab**: the page was opened inside another website. Type the address yourself instead.
+
+### Adding a product
+
+1. Open the **Products** tab and tap **Add product**.
+2. Fill in the **Name**, **Category** and **Price (Naira)**. Type the price as a plain number, for example 15000.
+3. For the photo, tap **Upload photo** and choose a picture from your phone. The dashboard makes it smaller for you and keeps it in the **Shop product images** folder in your Google Drive. You can also paste a photo link instead.
+4. Add a short description if you like.
+5. Leave **In stock** and **Show on the website** ticked.
+6. Tap **Add product**.
+
+### Editing, out of stock, hiding and deleting
+
+- **Edit**: tap **Edit** next to the product, make your changes, then tap **Save changes**.
+- **Out of stock**: tap the **In stock** switch in the list. The product stays on the website with an "Out of stock" label, and customers can still ask about it. Use this when you expect to restock.
+- **Hide**: tap **Edit**, untick **Show on the website**, then tap **Save changes**. The product disappears from the website but stays in your list, with its sales history. Use this for seasonal items, or when you are not sure yet.
+- **Delete**: tap **Delete**, then confirm. The product is removed from your list for good. Its photo stays in your Drive folder, and old order requests keep its name. If you might sell it again, hide it instead.
+
+### Handling order requests
+
+When a customer taps **Order on WhatsApp** on the order page, a request is saved in the **Orders** tab as **Requested**. The price always comes from your own product list. A request is not a sale yet: the customer may never send the WhatsApp message.
+
+1. Open the **Orders** tab. The newest requests are at the top. Use the filter to see only **Requested** ones.
+2. When you have agreed the sale on WhatsApp, tap **Complete**. If the final quantity or price was different (a discount, or more pieces), change **Quantity** and **Total (Naira)**. Then tap **Mark completed**.
+3. If the customer did not buy, tap **Cancel**.
+4. If you marked an order by mistake, tap **Reopen**. It goes back to **Requested**.
+
+### Reading the Overview
+
+- **Completed sales**: the money from orders you marked **Completed**, for the period you choose (**7 days**, **30 days** or **All time**).
+- **Products**, **Out of stock**, **Open requests** (waiting for you) and **Unread messages**.
+- **Best sellers**: products ranked by how many pieces were sold (Completed), then by how many times customers asked. Only orders you mark **Completed** count as sales, so keep the Orders tab up to date.
+- Tap the round-arrow button to refresh the numbers.
+
+### Reading and replying to messages
+
+1. Open the **Messages** tab. The newest messages are at the top, and unread ones are in bold.
+2. Tap a message to read it. This marks it as read. Tap **Mark unread** if you want to come back to it later.
+3. Tap **Reply by email** or **Reply on WhatsApp**. Your email app or WhatsApp opens with a greeting ready. If neither button shows, the customer did not leave a usable email or phone number.
+4. To remove a message for good, tap **Delete**, then confirm.
+
+**Email alerts:** each new message is also emailed to you. The email is sent from the Google account that owns the shop's Google Sheet. It goes to the **NOTIFY_EMAIL** address if you set one, otherwise to the email in your Settings tab, otherwise to the first admin. Press **Reply** in your email app to answer the customer. Messages come from strangers, so do not open links in them unless you trust them. Free Gmail accounts can send about 100 alert emails a day. After that, messages are still saved in the dashboard; only the email is skipped.
+
+### Changing business details and social links
+
+1. Open the **Settings** tab.
+2. Change what you need: business name, tagline, phone number, email, address, city, opening hours.
+3. **WhatsApp number**: digits only, country code first, with no + and no leading 0. For example, 0801 234 5678 in Nigeria becomes 2348012345678.
+4. **Social links**: paste the full address of your page. It must start with https:// and be on Facebook, Instagram, TikTok or X. Leave a box empty to hide that icon.
+5. **Logo**: tap **Upload logo**, or tap **Remove** to go back to the default icon.
+6. Tap **Save settings**.
+
+**Why changes can take a little while to show:** to load quickly, the website keeps a copy of your products and details.
+
+- Changes saved in the dashboard show straight away for new visits. Someone who already has the website open keeps the old details until they close it and come back.
+- Changes typed directly into the Google Sheet can take up to about 5 minutes.
+- To check a change yourself, open the website in a new private (incognito) tab.
+
+### Adding or removing an admin
+
+1. Open the shop's Google Sheet, then **Extensions > Apps Script**.
+2. Click the **gear icon (Project Settings)** on the left.
+3. Under **Script Properties**, click **Edit script properties**.
+4. In **ADMIN_EMAILS**, add the person's Gmail address after a comma, or delete an address.
+5. Click **Save script properties**.
+
+This works straight away, with no redeploy. A new admin can sign in at once. A removed admin gets **Access denied** on their very next action, even if they are signed in at that moment. If your Google sign-in setup is still in testing (Step 5 of the setup), also add a new admin under **Test users**.
+
+### After any change to the script (Code.gs)
+
+Pasting new code is not enough on its own. Follow "After changing Code.gs later" above:
+
+1. Paste the new code and click **Save**.
+2. Run **setup** once. If Google asks for permission, click **Review permissions** and **Allow**.
+3. Click **Deploy > Manage deployments**, then the **pencil (Edit)** icon. Under **Version**, choose **New version**, then click **Deploy**.
+
+Until you do step 3, the website keeps using the old code. The web address stays the same.
+
+### Staying safe
+
+- Keep **2-Step Verification** turned on for every admin's Google account (Google Account > Security). Anyone who gets into an admin's Google account can get into the dashboard.
+- Only add people you trust as admins, and remove them when they stop working with you.
+- Sign out on shared phones and computers.
+- Share the Google Sheet for editing only with people who really need it, and never as "Anyone with the link can edit". Anyone who can edit the Sheet can change products, prices, orders and settings directly, without the dashboard's checks. Anyone who can edit the script can change the rules themselves.
+
+### Fake requests and spam
+
+The order button and the contact form are open to everyone, so someone could send fake requests. The site accepts at most 30 order requests and 10 messages a minute in total. Signs of a problem: many requests within a few minutes, often for the same product, with no WhatsApp message from anyone. To clean up, open the Google Sheet and go to the **Orders** (or **Messages**) tab. Use **Data > Create a filter** on the **createdAt** column to find the fake rows, then delete those rows. Do not change the first (title) row. Tell your developer if it keeps happening.
+
+## Security notes (for the developer)
+
+**Auth model.** Sign in with Google (GIS) gives the browser an ID token. `js/admin.js` keeps it in `sessionStorage` (tab-scoped, memory fallback), never logs it, and sends it only in the POST body. In `apps-script/Code.gs` the router runs `requireAdmin` before every `access: 'admin'` handler. GET is allowed only for actions marked `get: true` (just `getCatalog`); `logOrder` and `submitMessage` are POST only. `requireAdmin` works in three stages:
+
+1. A cheap, unverified JWT pre-check (shape, `aud`, `iss`, `exp`) refuses junk without spending UrlFetch quota.
+2. Google's tokeninfo endpoint verifies the token: `aud` = `GOOGLE_CLIENT_ID`, Google `iss`, not expired, `email_verified`.
+3. The email is checked against `ADMIN_EMAILS` on every call.
+
+The verified identity is cached in CacheService (key: SHA-256 of the token, TTL no longer than the token's expiry). The allowlist is never cached. `admin.html` shows nothing until `whoami` succeeds, and the browser makes no access decisions. `admin.js` also refuses to show sign-in inside a frame.
+
+**Secrets.** Secrets live only in Script Properties: `ADMIN_EMAILS`, `GOOGLE_CLIENT_ID`, `IMAGE_FOLDER_ID`, `NOTIFY_EMAIL` and `SITE_URL`. The repo holds only public values (`apiUrl`, `googleClientId`); no OAuth client secret is used. Unexpected errors return a generic message, and stack traces go to `console.error` (Executions log, visible to script editors only). The ID token goes to tokeninfo as a query parameter, which is Google's documented usage, and is redacted from failure logs.
+
+**Input.** Every Sheet write is validated (types, lengths, enums, ids by pattern). Text cells go through the formula-injection guard (`safeCell_` / `textCell_`), and rows are found by id inside the script lock. Limits: request body 3 MB, picture 2 MB decoded and magic-byte checked, field lengths in `PRODUCT_LIMITS`, `MESSAGE_LIMITS` and `SETTING_RULES`. All Sheet data is rendered with `textContent`. `href` and `src` values are limited to `https:`, `images/`, `mailto:`, `tel:` and `wa.me`. The public site re-validates settings and images, because Sheet editors bypass the API.
+
+**Known limits.**
+
+- Apps Script cannot see client IPs, so rate limits are global: `logOrder` 30/min, `submitMessage` 10/min. Dedupe windows are 60 s and 300 s, keyed on a client-chosen reference. The honeypot and the 3 s minimum fill time are client-reported, so scripts bypass them. An attacker can cheaply add about 43,000 fake order rows or 14,000 messages a day. While a flood runs, real customers' logs and messages get BUSY (WhatsApp ordering itself is unaffected). Spot it by a jump in Open requests, bursts of identical product and quantity in Orders, or an inbox flood. Clean up by filtering on `createdAt` in the Sheet and deleting the rows.
+- Each stored message sends one email, so a flood can use up the MailApp daily quota (about 100 on consumer Gmail, 1,500 on Workspace). Messages are still stored.
+- CacheService is best-effort: entries can be evicted early, and each value must be under 100 KB. Dedupe and rate counters are approximate, and a catalog over about 90 KB is simply not cached.
+- A JWT-shaped token with the public client ID and a future `exp` still reaches tokeninfo. A determined attacker could burn the daily UrlFetch quota and keep admins out for the rest of the day.
+- The web app runs "as me", with the owner's Sheet, Drive and Mail rights. Anyone with edit access to the Sheet or the script is effectively a full admin. Uploaded pictures are public ("anyone with the link").
+
+**Hosting headers (recommended).** A static page cannot forbid framing from a `<meta>` tag, and the JS frame check only stops the dashboard from being shown in a frame. On Netlify or Vercel, also send `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` for `/admin.html` (and `/admin` if pretty URLs are on). A full CSP for the admin page is possible with Bootstrap CDN and Google sign-in, but try it as `Content-Security-Policy-Report-Only` first. GitHub Pages cannot set headers, so there the JS check is the only guard.
+
 ## Licence
 
 Proprietary, all rights reserved. See [LICENSE](LICENSE). Built for a client; not open source.

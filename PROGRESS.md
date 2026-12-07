@@ -33,4 +33,4 @@ Maintained by the main agent only. Status: ⬜ todo · 🔄 awaiting approval ·
 | 8.5 | Order tracking & best-sellers | ✅ | |
 | 8.6 | Contact messages | ✅ | |
 | 8.7 | Business settings | ✅ | |
-| 8.8 | Security review & admin guide | 🔄 | |
+| 8.8 | Security review & admin guide | ✅ | |

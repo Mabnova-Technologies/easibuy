@@ -6,3 +6,7 @@ node_modules/
 .vscode/
 .idea/
 landing-page-site.zip
+# Local secrets and tool settings (never commit)
+.env.*
+.claude/settings.local.json
+.clasprc.json
