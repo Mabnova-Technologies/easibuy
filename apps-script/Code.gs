@@ -10,6 +10,10 @@
  *   ADMIN_EMAILS      comma-separated Google accounts allowed into the dashboard
  *   GOOGLE_CLIENT_ID  OAuth Web Client ID used by Sign in with Google
  *   IMAGE_FOLDER_ID   Drive folder for product images (set by setup())
+ *   NOTIFY_EMAIL      optional: where new contact messages are emailed
+ *                     (default: the Settings tab "email", then the first ADMIN_EMAILS)
+ *   SITE_URL          optional: the website address, e.g. https://www.yourshop.com,
+ *                     used for the dashboard link in those emails
  *
  * Requests: POST body is plain-text JSON { action, idToken?, ...data }
  * (no JSON Content-Type, so the browser sends no CORS preflight).
@@ -42,7 +46,8 @@ const SHEETS = {
 const HEADERS = {
   Products: ['id', 'name', 'category', 'price', 'description', 'image', 'inStock', 'visible', 'updatedAt'],
   Orders: ['id', 'createdAt', 'productId', 'productName', 'quantity', 'unitPrice', 'total', 'status', 'updatedAt'],
-  Messages: ['id', 'createdAt', 'name', 'contact', 'message', 'read'],
+  // Older sheets also have a "contact" column: it is still read (see messageFromRow_).
+  Messages: ['id', 'createdAt', 'name', 'email', 'phone', 'message', 'read'],
   Settings: ['key', 'value']
 };
 
@@ -85,6 +90,18 @@ const ORDER_LIST_MAX_LIMIT = 500;
 const STATS_PERIODS = { '7d': 7, '30d': 30, all: null };   // days
 const BEST_SELLERS_LIMIT = 10;
 
+// Contact messages (Step 8.6). Sent from contact.html (public submitMessage),
+// read in the dashboard. Limits match the form in contact.html / js/main.js.
+const MESSAGE_LIMITS = { name: 100, email: 254, phone: 30, message: 2000 };
+const MESSAGE_RATE_LIMIT_PER_MINUTE = 10;   // all visitors together (Apps Script cannot see IPs)
+const MESSAGE_DEDUPE_SECONDS = 300;         // same name + message within 5 minutes = stored once
+const MESSAGE_MIN_FILL_MS = 3000;           // sent faster than this after the page opened = a bot
+const MESSAGE_LIST_DEFAULT_LIMIT = 200;
+const MESSAGE_LIST_MAX_LIMIT = 500;
+// Simple, strict email check (also keeps ? & # out of mailto: links in the dashboard).
+const EMAIL_PATTERN = /^[A-Za-z0-9._+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,63}$/;
+const PHONE_PATTERN = /^\+?[0-9][0-9 ().-]*$/;
+
 const CATALOG_CACHE_KEY = 'catalog_v1';
 const CATALOG_CACHE_SECONDS = 300;          // ~5 minutes
 const CACHE_MAX_VALUE_LENGTH = 90000;       // CacheService values must stay under 100 KB
@@ -120,7 +137,12 @@ const ACTIONS = {
   logOrder: { access: 'public', handler: actionLogOrder_ },
   listOrders: { access: 'admin', handler: actionListOrders_ },
   setOrderStatus: { access: 'admin', handler: actionSetOrderStatus_ },
-  getStats: { access: 'admin', handler: actionGetStats_ }
+  getStats: { access: 'admin', handler: actionGetStats_ },
+  // Contact messages (Step 8.6). Never part of the catalog, so no `write: true`.
+  submitMessage: { access: 'public', handler: actionSubmitMessage_ },
+  listMessages: { access: 'admin', handler: actionListMessages_ },
+  setMessageRead: { access: 'admin', handler: actionSetMessageRead_ },
+  deleteMessage: { access: 'admin', handler: actionDeleteMessage_ }
 };
 
 // ===== 3. Web app entry points and router ===================================
@@ -371,6 +393,41 @@ function safeCell_(value) {
   return value;
 }
 
+/**
+ * Text typed by strangers (contact messages): always stored as plain text.
+ * The leading ' is the safeCell_ guard applied to every value, so Sheets never
+ * turns "0803...", "1/2" or "=..." into a number, a date or a formula.
+ */
+function textCell_(value) {
+  const s = value === null || value === undefined ? '' : String(value);
+  return s === '' ? '' : "'" + s;
+}
+
+/** Adds any missing header names at the end of row 1. Returns the names added. */
+function ensureColumns_(sheet, headers) {
+  const width = sheet.getLastColumn();
+  const current = width > 0
+    ? sheet.getRange(1, 1, 1, width).getValues()[0].map(function (h) { return String(h).trim(); })
+    : [];
+  const missing = headers.filter(function (h) { return current.indexOf(h) === -1; });
+  if (missing.length) {
+    const needed = width + missing.length - sheet.getMaxColumns();
+    if (needed > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), needed);
+    sheet.getRange(1, width + 1, 1, missing.length).setValues([missing]).setFontWeight('bold');
+  }
+  return missing;
+}
+
+/** Removes one data row (call inside withLock_, with a row found fresh by id). */
+function deleteSheetRow_(sheet, rowNumber) {
+  if (sheet.getMaxRows() <= sheet.getFrozenRows() + 1) {
+    // Sheets cannot delete the last unfrozen row: empty it instead (empty rows are skipped).
+    sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn()).clearContent();
+  } else {
+    sheet.deleteRow(rowNumber);
+  }
+}
+
 function toBool_(value, fallback) {
   if (value === true || value === false) return value;
   const s = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
@@ -457,6 +514,57 @@ function cleanProductId_(value) {
 /** Order id (from listOrders): same rules as product ids. */
 function cleanOrderId_(value) {
   return cleanId_(value, 'Order id');
+}
+
+/** Message id (from listMessages): same rules as product ids. */
+function cleanMessageId_(value) {
+  return cleanId_(value, 'Message id');
+}
+
+/**
+ * Removes control characters (and the invisible bidi controls that can make
+ * text display backwards). multiline keeps line breaks and tabs, as \n.
+ */
+function stripControls_(text, multiline) {
+  let s = String(text);
+  s = multiline
+    ? s.replace(/\r\n?|[\u2028\u2029]/g, '\n')
+    : s.replace(/[\r\n\t\u2028\u2029]+/g, ' ');
+  const controls = multiline
+    ? /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069\uFEFF]/g
+    : /[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+  return s.replace(controls, '');
+}
+
+/** Like cleanString_, after removing control characters from text. */
+function cleanText_(value, field, maxLength, required, multiline) {
+  if (typeof value === 'string') value = stripControls_(value, multiline);
+  return cleanString_(value, field, maxLength, required);
+}
+
+/**
+ * Contact form input -> { name, email, phone, message }.
+ * At least one way to reply (a valid email and/or phone) is required.
+ */
+function validateMessage_(input) {
+  const name = cleanText_(input.name, 'Name', MESSAGE_LIMITS.name, true, false);
+  const email = cleanText_(input.email, 'Email', MESSAGE_LIMITS.email, false, false);
+  const phone = cleanText_(input.phone, 'Phone number', MESSAGE_LIMITS.phone, false, false);
+  const message = cleanText_(input.message, 'Message', MESSAGE_LIMITS.message, true, true);
+
+  if (email && !EMAIL_PATTERN.test(email)) {
+    throw new ApiError('Please enter a valid email address.', 'BAD_REQUEST');
+  }
+  if (phone) {
+    const digits = phone.replace(/\D/g, '').length;
+    if (!PHONE_PATTERN.test(phone) || digits < 7 || digits > 15) {
+      throw new ApiError('Please enter a valid phone number.', 'BAD_REQUEST');
+    }
+  }
+  if (!email && !phone) {
+    throw new ApiError('Please give an email address or a phone number so we can reply.', 'BAD_REQUEST');
+  }
+  return { name: name, email: email, phone: phone, message: message };
 }
 
 function cleanId_(value, field) {
@@ -640,9 +748,17 @@ function findOrderableProduct_(productId) {
 
 /** "R261207-3FA9C1": R + date + 6 random characters (the letter keeps Sheets from reading it as a number). */
 function newOrderId_(now) {
-  const timeZone = Session.getScriptTimeZone() || 'Africa/Lagos';
-  const day = Utilities.formatDate(now, timeZone, 'yyMMdd');
-  return 'R' + day + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 6).toUpperCase();
+  return newId_('R', now);
+}
+
+/** prefix + yyMMdd + '-' + 6 random characters. R = order request, M = message. */
+function newId_(prefix, now) {
+  const day = Utilities.formatDate(now, scriptTimeZone_(), 'yyMMdd');
+  return prefix + day + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 6).toUpperCase();
+}
+
+function scriptTimeZone_() {
+  return Session.getScriptTimeZone() || 'Africa/Lagos';
 }
 
 function readCount_(cache, key) {
@@ -652,6 +768,174 @@ function readCount_(cache, key) {
 
 function ordersBusy_() {
   return new ApiError('Too many order requests right now. Please try again in a minute.', 'BUSY');
+}
+
+// ----- Contact messages (Step 8.6) -----
+
+/**
+ * { name, email?, phone?, message, website, elapsedMs } -> { received: true }
+ * Sent by the Contact page form. Saved to the Messages tab, then the owner
+ * gets a plain-text notification email.
+ * Spam handling (this is a public write): POST only. Two silent traps answer
+ * like a success but store nothing: the hidden "website" field (honeypot) is
+ * filled in, or the form was sent less than MESSAGE_MIN_FILL_MS after the page
+ * opened (elapsedMs, measured by the browser). At most
+ * MESSAGE_RATE_LIMIT_PER_MINUTE messages a minute for everyone together
+ * (then BUSY); the same name + message within MESSAGE_DEDUPE_SECONDS is
+ * stored once (double taps).
+ */
+function actionSubmitMessage_(data, ctx) {
+  if (ctx.method !== 'POST') {
+    throw new ApiError('This action must be sent as a POST request.', 'BAD_REQUEST');
+  }
+  const received = { received: true };
+  if (honeypotFilled_(data.website) || !sentAfterMinimumTime_(data.elapsedMs)) {
+    return received; // a bot: same answer as a real success, nothing stored
+  }
+
+  const msg = validateMessage_(data);
+  const cache = CacheService.getScriptCache();
+  const rateKey = 'msg_rate_' + Math.floor(Date.now() / 60000);
+  const dedupeKey = 'msg_dd_' + sha256Hex_(msg.name.toLowerCase() + '|' + msg.message);
+
+  // Cheap checks first, so a flood never reaches the Sheet or the lock.
+  if (cache.get(dedupeKey)) return received;
+  if (readCount_(cache, rateKey) >= MESSAGE_RATE_LIMIT_PER_MINUTE) throw messagesBusy_();
+
+  const saved = withLock_(function () {
+    // Checked again inside the lock, where requests run one at a time.
+    if (cache.get(dedupeKey)) return null;
+    const count = readCount_(cache, rateKey);
+    if (count >= MESSAGE_RATE_LIMIT_PER_MINUTE) throw messagesBusy_();
+
+    const sheet = getSheet_(SHEETS.messages);
+    ensureColumns_(sheet, HEADERS.Messages); // older sheets: adds email / phone
+    const columns = getColumnMap_(sheet, HEADERS.Messages);
+    const now = new Date();
+    const id = newId_('M', now);
+    writeCells_(sheet, sheet.getLastRow() + 1, columns, {
+      id: id,
+      createdAt: now,
+      name: textCell_(msg.name),
+      email: textCell_(msg.email),
+      phone: textCell_(msg.phone),
+      message: textCell_(msg.message),
+      read: false
+    });
+    cache.put(rateKey, String(count + 1), 120);
+    cache.put(dedupeKey, id, MESSAGE_DEDUPE_SECONDS);
+    return { id: id, createdAt: now };
+  });
+
+  // After the lock: the message is already safe in the Sheet, so an email
+  // problem is only logged and the visitor still gets a success.
+  if (saved) notifyNewMessage_(Object.assign({}, msg, saved));
+  return received;
+}
+
+function honeypotFilled_(value) {
+  return value !== undefined && value !== null && String(value).trim() !== '';
+}
+
+/** Missing, not a number, or too quick = not sent by a person using the form. */
+function sentAfterMinimumTime_(elapsedMs) {
+  return typeof elapsedMs === 'number' && isFinite(elapsedMs) && elapsedMs >= MESSAGE_MIN_FILL_MS;
+}
+
+function messagesBusy_() {
+  return new ApiError('Too many messages are being sent right now. Please try again in a minute.', 'BUSY');
+}
+
+/**
+ * Emails the owner about a new message (plain text only, never HTML).
+ * Returns true if sent. Never throws: problems are logged (Executions page).
+ * Needs the "Send email as you" permission (script.send_mail): after pasting
+ * this code, run setup() once in the editor and allow it.
+ */
+function notifyNewMessage_(msg) {
+  try {
+    const settings = readSettingsForEmail_();
+    const to = getNotifyRecipients_(settings);
+    if (!to) {
+      console.warn('Message ' + msg.id + ' saved; no notification address (NOTIFY_EMAIL, Settings email or ADMIN_EMAILS).');
+      return false;
+    }
+    if (MailApp.getRemainingDailyQuota() < 1) {
+      console.warn('Message ' + msg.id + ' saved; daily email quota used up, no notification sent.');
+      return false;
+    }
+    const business = oneLine_(settings.businessName || 'your website');
+    const options = {
+      to: to,
+      subject: oneLine_('New message from ' + msg.name + ' (' + business + ')').slice(0, 150),
+      body: buildNotificationBody_(msg, business),
+      name: oneLine_(business + ' website').slice(0, 80)
+    };
+    if (msg.email && EMAIL_PATTERN.test(msg.email)) options.replyTo = msg.email;
+    MailApp.sendEmail(options);
+    return true;
+  } catch (err) {
+    console.error('Message ' + msg.id + ' saved; notification email failed: ' + err);
+    return false;
+  }
+}
+
+function readSettingsForEmail_() {
+  try {
+    return readPublicSettings_();
+  } catch (err) {
+    return {}; // no Settings tab: fall back to the Script Properties
+  }
+}
+
+/** NOTIFY_EMAIL (one or more, comma-separated), else Settings email, else the first admin. */
+function getNotifyRecipients_(settings) {
+  const valid = function (list) {
+    return list.map(function (s) { return s.trim(); })
+      .filter(function (s) { return EMAIL_PATTERN.test(s); });
+  };
+  const notify = valid(getScriptProperty_('NOTIFY_EMAIL').split(/[,;\s]+/));
+  if (notify.length) return notify.join(',');
+  const shop = valid([String(settings.email || '')]);
+  if (shop.length) return shop[0];
+  const admins = valid(getAdminEmails_());
+  return admins.length ? admins[0] : '';
+}
+
+/** Email header text: no line breaks (header injection) and no control characters. */
+function oneLine_(text) {
+  return stripControls_(String(text), false).replace(/\s+/g, ' ').trim();
+}
+
+function buildNotificationBody_(msg, business) {
+  const when = Utilities.formatDate(msg.createdAt, scriptTimeZone_(), 'EEE d MMM yyyy, h:mm a');
+  const lines = [
+    'New message from the contact form on ' + business + '.',
+    '',
+    'Name: ' + msg.name,
+    'Email: ' + (msg.email || '(not given)'),
+    'Phone: ' + (msg.phone || '(not given)'),
+    'Received: ' + when,
+    '',
+    'Message:',
+    msg.message,
+    '',
+    '----',
+    msg.email
+      ? 'Reply to this email to answer ' + msg.name + ' directly.'
+      : 'No email address was given: reply by phone or WhatsApp.'
+  ];
+  const link = adminMessagesLink_();
+  if (link) lines.push('Read it in the admin dashboard: ' + link);
+  return lines.join('\n');
+}
+
+/** SITE_URL + /admin.html#messages, or '' if SITE_URL is not set (or not a web address). */
+function adminMessagesLink_() {
+  const base = getScriptProperty_('SITE_URL');
+  if (!/^https?:\/\/[^\s"'<>]+$/i.test(base)) return '';
+  return base.replace(/[?#].*$/, '').replace(/\/(index\.html|admin\.html)$/i, '').replace(/\/+$/, '') +
+    '/admin.html#messages';
 }
 
 // ===== 9. Admin actions =====================================================
@@ -713,12 +997,7 @@ function actionDeleteProduct_(data) {
   return withLock_(function () {
     const sheet = getSheet_(SHEETS.products);
     const found = findProductRow_(readSheetObjects_(SHEETS.products), id);
-    if (sheet.getMaxRows() <= sheet.getFrozenRows() + 1) {
-      // Sheets cannot delete the last unfrozen row: empty it instead (empty rows are skipped).
-      sheet.getRange(found._row, 1, 1, sheet.getLastColumn()).clearContent();
-    } else {
-      sheet.deleteRow(found._row);
-    }
+    deleteSheetRow_(sheet, found._row);
     return { id: productFromRow_(found).id };
   });
 }
@@ -787,12 +1066,12 @@ function findProductRow_(rows, id) {
   return findRowById_(rows, id, 'products', SHEETS.products);
 }
 
-/** The one row with this id. noun: 'products' | 'orders' (for the messages). */
+/** The one row with this id. noun: 'products' | 'orders' | 'messages' (for the error text). */
 function findRowById_(rows, id, noun, tabName) {
   const key = idKey_(id);
   const matches = rows.filter(function (row) { return idKey_(row.id) === key; });
   if (matches.length === 0) {
-    const thing = noun === 'orders' ? 'order' : 'product';
+    const thing = { orders: 'order', messages: 'message' }[noun] || 'product';
     throw new ApiError('This ' + thing + ' no longer exists. Reload the list and try again.', 'NOT_FOUND');
   }
   if (matches.length > 1) {
@@ -961,12 +1240,7 @@ function actionListOrders_(data) {
   const matching = rows
     .map(function (row) { return { row: row, order: orderFromRow_(row), time: timeOf_(row.createdAt) }; })
     .filter(function (item) { return status === 'all' || item.order.status === status; });
-  // Newest first; rows without a date go last, in Sheet order (newest row first).
-  matching.sort(function (a, b) {
-    const ta = isNaN(a.time) ? -Infinity : a.time;
-    const tb = isNaN(b.time) ? -Infinity : b.time;
-    return tb !== ta ? tb - ta : b.row._row - a.row._row;
-  });
+  matching.sort(newestFirst_);
   return {
     orders: matching.slice(0, limit).map(function (item) { return item.order; }),
     total: matching.length,
@@ -1131,6 +1405,88 @@ function cleanOrderStatus_(value) {
   return match[0];
 }
 
+/**
+ * Sort helper for { row, time } items: newest first; rows without a date go
+ * last, in Sheet order (lowest row = oldest, so the newest row comes first).
+ */
+function newestFirst_(a, b) {
+  const ta = isNaN(a.time) ? -Infinity : a.time;
+  const tb = isNaN(b.time) ? -Infinity : b.time;
+  return tb !== ta ? tb - ta : b.row._row - a.row._row;
+}
+
+// ----- Contact messages (Step 8.6) -----
+
+/**
+ * { unreadOnly?: true|false, limit? }
+ * -> { messages (newest first, at most `limit`), total (all matching), unread (all unread), limit, unreadOnly }
+ */
+function actionListMessages_(data) {
+  const unreadOnly = cleanBool_(data.unreadOnly, 'Unread only', false);
+  const limit = data.limit === undefined || data.limit === null || data.limit === ''
+    ? MESSAGE_LIST_DEFAULT_LIMIT : cleanInt_(data.limit, 'Limit', 1, MESSAGE_LIST_MAX_LIMIT);
+
+  const items = readSheetObjects_(SHEETS.messages)
+    .map(function (row) { return { row: row, message: messageFromRow_(row), time: timeOf_(row.createdAt) }; });
+  const unread = items.filter(function (item) { return !item.message.read; });
+  const matching = unreadOnly ? unread : items;
+  matching.sort(newestFirst_);
+  return {
+    messages: matching.slice(0, limit).map(function (item) { return item.message; }),
+    total: matching.length,
+    unread: unread.length,
+    limit: limit,
+    unreadOnly: unreadOnly
+  };
+}
+
+/** { id, read: true|false } -> the updated message. */
+function actionSetMessageRead_(data) {
+  const id = cleanMessageId_(data.id);
+  if (typeof data.read !== 'boolean') {
+    throw new ApiError('Read must be yes or no.', 'BAD_REQUEST');
+  }
+  return withLock_(function () {
+    const sheet = getSheet_(SHEETS.messages);
+    const columns = getColumnMap_(sheet, ['id', 'read']);
+    const found = findRowById_(readSheetObjects_(SHEETS.messages), id, 'messages', SHEETS.messages);
+    writeCells_(sheet, found._row, columns, { read: data.read });
+    return messageFromRow_(Object.assign({}, found, { read: data.read }));
+  });
+}
+
+/** { id }. Removes the message row for good. */
+function actionDeleteMessage_(data) {
+  const id = cleanMessageId_(data.id);
+  return withLock_(function () {
+    const sheet = getSheet_(SHEETS.messages);
+    const found = findRowById_(readSheetObjects_(SHEETS.messages), id, 'messages', SHEETS.messages);
+    deleteSheetRow_(sheet, found._row);
+    return { id: idKey_(found.id) };
+  });
+}
+
+/** Sheet row -> message for the dashboard (never includes _row). Shown with textContent only. */
+function messageFromRow_(row) {
+  let email = cellText_(row.email);
+  let phone = cellText_(row.phone);
+  // Older sheets had one "contact" column instead of email + phone.
+  const legacy = cellText_(row.contact);
+  if (!email && !phone && legacy) {
+    if (legacy.indexOf('@') !== -1) email = legacy;
+    else phone = legacy;
+  }
+  return {
+    id: idKey_(row.id),
+    createdAt: dateText_(row.createdAt),
+    name: cellText_(row.name),
+    email: email,
+    phone: phone,
+    message: cellText_(row.message),
+    read: toBool_(row.read, false)
+  };
+}
+
 // ===== 10. Catalog cache ====================================================
 
 /** Call after any admin write that affects products or settings. */
@@ -1178,7 +1534,12 @@ function ensureSheet_(ss, name, headers) {
     }
     return name + ': ' + (created ? 'created' : 'header row added') + '.';
   }
-  return name + ': already exists, left unchanged.';
+  // Existing tab: add header columns that newer versions need (e.g. Messages
+  // email + phone). Existing columns and rows are never moved or changed.
+  const added = ensureColumns_(sheet, headers);
+  return added.length
+    ? name + ': added the column(s) ' + added.join(', ') + '.'
+    : name + ': already exists, left unchanged.';
 }
 
 function seedSettings_(sheet) {

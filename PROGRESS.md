@@ -31,6 +31,6 @@ Maintained by the main agent only. Status: ⬜ todo · 🔄 awaiting approval ·
 | 8.3 | Admin login & dashboard shell | ✅ | |
 | 8.4 | Product management | ✅ | |
 | 8.5 | Order tracking & best-sellers | ✅ | |
-| 8.6 | Contact messages | 🔄 | |
-| 8.7 | Business settings | ⬜ | |
+| 8.6 | Contact messages | ✅ | |
+| 8.7 | Business settings | 🔄 | |
 | 8.8 | Security review & admin guide | ⬜ | |

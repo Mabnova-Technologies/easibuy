@@ -435,11 +435,62 @@ function renderContactCards() {
   document.getElementById('contactAddress').textContent = c.address || `${c.city}, ${c.country}`;
   document.getElementById('contactHours').textContent = c.hours || '';
   document.getElementById('mapLocation').textContent = `${c.city}, ${c.country}`;
+  // "Form not available" box (apiUrl empty); its WhatsApp button uses [data-whatsapp].
+  const offlineCall = document.getElementById('offlineCall');
+  const offlineEmail = document.getElementById('offlineEmail');
+  if (offlineCall) offlineCall.href = `tel:${c.phoneLink}`;
+  if (offlineEmail) offlineEmail.href = `mailto:${c.email}`;
 }
 
-function isFormspreeConfigured() {
-  const id = SITE_CONFIG.formspreeId;
-  return Boolean(id) && id !== 'YOUR_FORMSPREE_ID';
+// Contact form (Step 8.6): sent to the Apps Script API (public submitMessage)
+// as a plain-text POST like the rest of the site (no Content-Type header, so no
+// CORS preflight). Limits match MESSAGE_LIMITS in apps-script/Code.gs, which
+// checks everything again.
+const CONTACT_TIMEOUT_MS = 20000;
+const CONTACT_EMAIL_PATTERN = /^[A-Za-z0-9._+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,63}$/;
+const CONTACT_PHONE_PATTERN = /^\+?[0-9][0-9 ().-]*$/;
+const CONTACT_MESSAGES = {
+  needReply: 'Please give an email address or a phone number so we can reply.',
+  badEmail: 'Please enter a valid email address.'
+};
+
+function isContactApiReady() {
+  return isHttpsUrl(getApiUrl());
+}
+
+function isValidContactPhone(value) {
+  const digits = value.replace(/\D/g, '').length;
+  return CONTACT_PHONE_PATTERN.test(value) && digits >= 7 && digits <= 15;
+}
+
+// Rules the browser cannot express on its own: a name that is not just spaces,
+// and an email and/or phone (each optional, at least one needed).
+function updateContactValidity() {
+  const name = document.getElementById('cfName');
+  const email = document.getElementById('cfEmail');
+  const phone = document.getElementById('cfPhone');
+  const emailText = email.value.trim();
+  const phoneText = phone.value.trim();
+
+  name.setCustomValidity(name.value.trim() === '' && name.value !== '' ? 'Please tell us your name.' : '');
+  let emailProblem = '';
+  if (emailText && !CONTACT_EMAIL_PATTERN.test(emailText)) emailProblem = CONTACT_MESSAGES.badEmail;
+  else if (!emailText && !phoneText) emailProblem = CONTACT_MESSAGES.needReply;
+  email.setCustomValidity(emailProblem);
+  if (emailProblem) document.getElementById('cfEmailError').textContent = emailProblem;
+  phone.setCustomValidity(phoneText && !isValidContactPhone(phoneText) ? 'Please enter a valid phone number.' : '');
+}
+
+function clearContactValidity() {
+  ['cfName', 'cfEmail', 'cfPhone'].forEach((id) => document.getElementById(id).setCustomValidity(''));
+}
+
+// apiUrl empty: show WhatsApp / call / email buttons instead of a form that cannot send.
+function showContactOffline(form) {
+  const offline = document.getElementById('contactFormOffline');
+  if (!offline) return;
+  form.hidden = true;
+  offline.hidden = false;
 }
 
 // parts: strings and/or DOM nodes (no innerHTML, the number may come from the Sheet).
@@ -464,36 +515,72 @@ function setFormSending(sending) {
   btn.querySelector('.cf-label').textContent = sending ? 'Sending...' : 'Send message';
 }
 
-async function sendContactForm(form) {
-  const res = await fetch(`https://formspree.io/f/${SITE_CONFIG.formspreeId}`, {
-    method: 'POST',
-    headers: { Accept: 'application/json' },
-    body: new FormData(form)
-  });
-  if (!res.ok) throw new Error(`Formspree responded ${res.status}`);
+// Resolves on { ok: true }. Otherwise throws an Error with .code (server code,
+// or NETWORK / TIMEOUT) and .serverMessage (the server's text, shown as text only).
+async function sendContactForm() {
+  const value = (id) => document.getElementById(id).value;
+  const payload = {
+    action: 'submitMessage',
+    name: value('cfName').trim(),
+    email: value('cfEmail').trim(),
+    phone: value('cfPhone').trim(),
+    message: value('cfMessage').trim(),
+    website: value('cfWebsite'),                  // spam trap, normally empty
+    elapsedMs: Math.round(performance.now())      // time since the page opened
+  };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CONTACT_TIMEOUT_MS);
+  let body = null;
+  try {
+    const res = await fetch(getApiUrl(), { method: 'POST', body: JSON.stringify(payload), signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    body = await res.json();
+  } catch (error) {
+    const failure = new Error('Message not sent');
+    failure.code = error && error.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK';
+    throw failure;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!body || body.ok !== true) {
+    const failure = new Error('Message not sent');
+    failure.code = body && typeof body.code === 'string' ? body.code : 'SERVER_ERROR';
+    failure.serverMessage = body && typeof body.error === 'string' ? body.error.trim().slice(0, 200) : '';
+    throw failure;
+  }
+}
+
+function showContactError(error) {
+  if (error.code === 'BAD_REQUEST' && error.serverMessage) {
+    showFormStatus('danger', `Your message was not sent. ${error.serverMessage}`);
+  } else if (error.code === 'BUSY') {
+    showFormStatus('warning', `${error.serverMessage || 'We are very busy right now. Please try again in a minute.'} Or `,
+      createWhatsappTextLink(), '.');
+  } else {
+    showFormStatus('danger', 'Sorry, something went wrong. Please try again or ', createWhatsappTextLink(), '.');
+  }
 }
 
 async function handleContactSubmit(event) {
   event.preventDefault();
   const form = event.currentTarget;
+  if (document.getElementById('cfSubmit').disabled) return; // already sending
+  updateContactValidity();
   form.classList.add('was-validated');
   if (!form.checkValidity()) {
     form.querySelector(':invalid').focus();
     return;
   }
-  if (!isFormspreeConfigured()) {
-    showFormStatus('warning', 'The contact form is not set up yet. Please ', createWhatsappTextLink(), ' instead.');
-    return;
-  }
   setFormSending(true);
   showFormStatus('info', 'Sending your message...');
   try {
-    await sendContactForm(form);
+    await sendContactForm();
     form.reset();
+    clearContactValidity();
     form.classList.remove('was-validated');
     showFormStatus('success', 'Thank you! Your message has been sent. We will reply soon.');
-  } catch (err) {
-    showFormStatus('danger', 'Sorry, something went wrong. Please try again or ', createWhatsappTextLink(), '.');
+  } catch (error) {
+    showContactError(error);
   } finally {
     setFormSending(false);
   }
@@ -501,7 +588,16 @@ async function handleContactSubmit(event) {
 
 function initContactForm() {
   const form = document.getElementById('contactForm');
-  if (form) form.addEventListener('submit', handleContactSubmit);
+  if (!form) return;
+  if (!isContactApiReady()) {
+    showContactOffline(form);
+    return;
+  }
+  form.addEventListener('submit', handleContactSubmit);
+  // Re-check the "email or phone" rule as the visitor types.
+  ['cfName', 'cfEmail', 'cfPhone'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', updateContactValidity);
+  });
 }
 
 // Everything that shows a SITE_CONFIG value. Runs on load and again when

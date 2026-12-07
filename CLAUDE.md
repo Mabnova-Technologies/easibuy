@@ -41,7 +41,7 @@ Rules:
 - **Vanilla JavaScript** (ES6+, no jQuery, no frameworks, no build tools, no npm)
 - Bootstrap Icons via CDN
 - Product data in `data/products.json`
-- Contact form via Formspree (until Step 8.6 moves it to Apps Script)
+- Contact form posts to the Apps Script `submitMessage` action (saved to the Sheet + email alert; Formspree removed in Step 8.6)
 - Backend (Phase 8 only): Google Apps Script web app + Google Sheet + Google Drive for images
 - Admin login: Sign in with Google (`https://accounts.google.com/gsi/client`, admin page only); ID token verified server-side in Apps Script on every admin call
 - Hosting: Netlify / Vercel / GitHub Pages (static)

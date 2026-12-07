@@ -44,7 +44,6 @@ Open **`js/config.js`**. This is the only file you edit for contact details. The
 | `city`, `country` | Location | `"Lagos"`, `"Nigeria"` |
 | `address` | Shop address | `"Shop 12, Balogun Market"` |
 | `hours` | Opening hours | `"Mon to Sat, 8am to 6pm"` |
-| `formspreeId` | Code that makes the Contact form send you email (see below) | `"xyzabcde"` |
 | `logoUrl` | Optional logo picture link (must start with `https://`). Empty shows the diamond icon | `''` |
 | `facebookUrl`, `instagramUrl`, `tiktokUrl` | Social page links for the footer icons (must start with `https://`). `'#'` shows a placeholder icon, `''` hides it | `'https://instagram.com/yourshop'` |
 
@@ -54,13 +53,14 @@ If the admin dashboard is connected (see [Google Sheets (optional)](#google-shee
 
 **WhatsApp number tip:** a Nigerian number `0801 234 5678` becomes `2348012345678` (drop the first 0, add 234 at the front).
 
-### Getting a Formspree ID (so the Contact form works)
+### The Contact page message form
 
-1. Go to [formspree.io](https://formspree.io) and create a free account.
-2. Click **New Form**, give it a name and enter the email where you want messages delivered.
-3. Formspree shows a form link like `https://formspree.io/f/xyzabcde`. The last part (`xyzabcde`) is your ID.
-4. Paste it into `formspreeId` in `js/config.js`.
-5. The first real submission asks you to confirm your email in Formspree. Do this once.
+The form on the Contact page works through the admin dashboard (see [Admin dashboard setup](#admin-dashboard-setup)). No other service or account is needed.
+
+- **Until `apiUrl` is filled in** in `js/config.js`, the Contact page shows **WhatsApp**, **Call us** and **Email us** buttons where the form would be, so customers can still reach you.
+- **Once it is connected**, each message is saved in the Sheet's **Messages** tab, shows up in the dashboard's **Messages** tab, and you get an email about it (see [Message emails](#message-emails)).
+- Customers give their name, an email and/or a phone number (at least one, so you can reply), and their message.
+- Spam protection is built in: a hidden trap field for robots, a limit of 10 messages a minute for the whole site, and repeated identical messages within 5 minutes are saved only once.
 
 ---
 
@@ -127,7 +127,7 @@ Change the code after the colon (for example `#C1440E`) to a new colour code. Fi
 
 The site comes with sample text. Replace it with the real business details:
 
-1. **`js/config.js`**: business name, WhatsApp, phone, email, address, hours, Formspree ID (section 2 above).
+1. **`js/config.js`**: business name, WhatsApp, phone, email, address, hours (section 2 above).
 2. **The business name in the 3 pages** (`index.html`, `about.html`, `contact.html`). Search for `Adaeze` in each file and replace it in:
    - the `<title>` line,
    - the `description` and `og:title` / `og:description` / `og:site_name` lines at the top,
@@ -184,7 +184,7 @@ Do these once you know your final web address (for example `https://www.yourshop
 
   For `about.html` and `contact.html` use `https://www.yourshop.com/about.html` and `.../contact.html`. These make links look good when shared on WhatsApp and Facebook.
 - [ ] **WhatsApp**: on your phone, tap every "Order on WhatsApp" button (hero, product cards, About, Contact) and confirm the right chat opens with the product name filled in.
-- [ ] **Contact form**: send one real test message and confirm it reaches your email (confirm the Formspree email first, see section 2).
+- [ ] **Contact form**: send one real test message from the Contact page. Check it appears in the dashboard's **Messages** tab and that the notification email reaches your inbox (look in Spam the first time and mark it "Not spam").
 - [ ] **Phone and email links**: tap "Call us" and "Send email" on your phone.
 - [ ] Look at the site on a phone and on a computer and check every page.
 
@@ -257,6 +257,7 @@ The import only runs while the **Products** tab is empty, so running setup again
 3. Google asks for permission the first time:
    - Click **Review permissions** and choose your account.
    - You may see "Google hasn't verified this app". This is normal because it is your own script. Click **Advanced**, then **Go to Shop backend (unsafe)**, then **Allow**.
+   - The list includes **Send email as you**. That is for the "new message" emails sent to you (never to customers); allow it.
 4. At the bottom, the **Execution log** should end with `Setup complete.`
 5. Go back to the Sheet tab. You now have the tabs **Products**, **Orders**, **Messages** and **Settings**, and your Google Drive has a new folder called **Shop product images**. Do not rename or delete these tabs.
 
@@ -293,11 +294,22 @@ These are kept inside Google, not in the website files, so nobody can read or ch
    |---|---|
    | `ADMIN_EMAILS` | The Google accounts allowed into the dashboard, separated by commas, e.g. `owner@gmail.com, manager@gmail.com` |
    | `GOOGLE_CLIENT_ID` | The Client ID from Step 5 |
+   | `NOTIFY_EMAIL` | *Optional.* Where "new message" emails go, e.g. `orders@yourshop.com` (several: separate with commas). Leave it out to use the **email** on the Sheet's Settings tab, or else the first `ADMIN_EMAILS` address |
+   | `SITE_URL` | *Optional.* Your website address, e.g. `https://www.yourshop.com`. The emails then include a link straight to the Messages tab of the dashboard. Leave it out and the link is simply not shown |
 
 3. You will also see `IMAGE_FOLDER_ID` (created by `setup`). Do not change it.
 4. Click **Save script properties**.
 
-To add or remove an admin later, just edit `ADMIN_EMAILS` here. It takes effect straight away; no redeploy needed.
+To add or remove an admin later, just edit `ADMIN_EMAILS` here. It takes effect straight away; no redeploy needed. The same goes for `NOTIFY_EMAIL` and `SITE_URL`.
+
+### Message emails
+
+When a customer sends a message from the Contact page:
+
+1. It is saved in the **Messages** tab first, so it is never lost.
+2. Then you get a plain-text email with their name, email, phone and message. If they gave an email address, just press **Reply** in your mail app to answer them. If `SITE_URL` is set, the email also has a link to the dashboard's Messages tab.
+
+If the email cannot be sent (for example the daily limit is reached: about 100 emails a day on a free Gmail account, 1,500 on Google Workspace), the customer still sees "message sent" and the message is still in the dashboard. Problems are listed in Apps Script under **Executions** (left menu).
 
 ### Step 7: Deploy the web app
 
@@ -334,10 +346,13 @@ Then open `admin.html` on your website (for example `https://www.yourshop.com/ad
 Pasting new code is not enough; you must publish a new version, otherwise the old code keeps running:
 
 1. Paste the new code and **Save**.
-2. Click **Deploy > Manage deployments**, select your deployment and click the **pencil (Edit)** icon.
-3. Under **Version**, choose **New version**, then click **Deploy**.
+2. Run **setup** once (choose `setup` next to **Debug**, click **Run**). It only adds what is missing, for example new columns, and never deletes anything. If Google asks for permission again, click **Review permissions** and **Allow** (see Step 4). Do this **before** step 3: until you allow a new permission, the live website cannot use the new code.
+3. Click **Deploy > Manage deployments**, select your deployment and click the **pencil (Edit)** icon.
+4. Under **Version**, choose **New version**, then click **Deploy**.
 
 The Web app URL stays the same, so `js/config.js` does not need to change. (Choosing **New deployment** instead would create a new URL.)
+
+**Updating to the version with contact messages:** follow the 4 steps above. Running `setup` adds the `email` and `phone` columns to the **Messages** tab and asks for the new **Send email as you** permission. Optionally add `NOTIFY_EMAIL` and `SITE_URL` (Step 6). Then send yourself a test message from the Contact page (section 7 checklist).
 
 ## Licence
 

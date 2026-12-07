@@ -86,7 +86,7 @@
           <div class="col-12 col-lg-6 reveal-left">
             <p class="section-eyebrow">Send a message</p>
             <h2 id="form-title" class="section-title">Prefer to write?</h2>
-            <p>Fill in the form and we will reply by email. For quick orders, WhatsApp is faster.</p>
+            <p>Fill in the form and we will reply by email or phone. For quick orders, WhatsApp is faster.</p>
             <div class="map-placeholder pattern-kente" role="img" aria-label="Decorative map placeholder">
               <span><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> <span id="mapLocation"></span></span>
             </div>
@@ -95,22 +95,43 @@
             <form id="contactForm" class="contact-form" novalidate>
               <div class="mb-3">
                 <label for="cfName" class="form-label">Your name</label>
-                <input type="text" class="form-control" id="cfName" name="name" autocomplete="name" required minlength="2">
+                <input type="text" class="form-control" id="cfName" name="name" autocomplete="name" required minlength="2" maxlength="100">
                 <div class="invalid-feedback">Please tell us your name.</div>
               </div>
+              <p class="cf-hint" id="cfReplyHint">How should we reply? Give an email, a phone number, or both.</p>
               <div class="mb-3">
                 <label for="cfEmail" class="form-label">Your email</label>
-                <input type="email" class="form-control" id="cfEmail" name="email" autocomplete="email" required>
-                <div class="invalid-feedback">Please enter a valid email address.</div>
+                <input type="email" class="form-control" id="cfEmail" name="email" autocomplete="email" maxlength="254" aria-describedby="cfReplyHint">
+                <div class="invalid-feedback" id="cfEmailError">Please enter a valid email address.</div>
+              </div>
+              <div class="mb-3">
+                <label for="cfPhone" class="form-label">Your phone or WhatsApp number</label>
+                <input type="tel" class="form-control" id="cfPhone" name="phone" autocomplete="tel" inputmode="tel" maxlength="30" aria-describedby="cfReplyHint">
+                <div class="invalid-feedback">Please enter a valid phone number, for example 0803 123 4567.</div>
               </div>
               <div class="mb-3">
                 <label for="cfMessage" class="form-label">Message</label>
-                <textarea class="form-control" id="cfMessage" name="message" rows="5" required minlength="10"></textarea>
+                <textarea class="form-control" id="cfMessage" name="message" rows="5" required minlength="10" maxlength="2000"></textarea>
                 <div class="invalid-feedback">Please write a short message (at least 10 characters).</div>
+              </div>
+              <!-- Spam trap: hidden from people; bots that fill it in are ignored -->
+              <div class="cf-trap" aria-hidden="true">
+                <label for="cfWebsite">Leave this field empty</label>
+                <input type="text" id="cfWebsite" name="website" tabindex="-1" autocomplete="off">
               </div>
               <button type="submit" class="btn-brand w-100" id="cfSubmit"><span class="cf-label">Send message</span></button>
               <div id="formStatus" class="form-status" role="status" aria-live="polite"></div>
             </form>
+            <!-- Shown instead of the form while the message service is not connected (apiUrl empty) -->
+            <div id="contactFormOffline" class="contact-form contact-offline" hidden>
+              <p class="contact-offline-title"><i class="bi bi-chat-dots" aria-hidden="true"></i> The message form is not available right now</p>
+              <p>Please reach us another way. We reply fastest on WhatsApp.</p>
+              <div class="contact-offline-actions">
+                <a href="#" class="btn-brand btn-whatsapp" data-whatsapp target="_blank" rel="noopener"><i class="bi bi-whatsapp" aria-hidden="true"></i> WhatsApp us</a>
+                <a href="#" class="btn-brand btn-brand-outline" id="offlineCall"><i class="bi bi-telephone-fill" aria-hidden="true"></i> Call us</a>
+                <a href="#" class="btn-brand btn-brand-outline" id="offlineEmail"><i class="bi bi-envelope-fill" aria-hidden="true"></i> Email us</a>
+              </div>
+            </div>
           </div>
         </div>
       </div>

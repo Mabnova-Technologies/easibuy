@@ -19,9 +19,10 @@ const SITE_CONFIG = {
   instagramUrl: '#',
   tiktokUrl: '#',
   xUrl: '',
-  formspreeId: "YOUR_FORMSPREE_ID", // placeholder: form action = https://formspree.io/f/<id>
   // Admin dashboard (see README, "Admin dashboard setup"). Public values only:
   // never put admin emails or secrets here (they live in Apps Script Script Properties).
+  // apiUrl also powers the Contact page form; while it is empty that page
+  // shows WhatsApp / call / email buttons instead of the form.
   apiUrl: '',         // Apps Script web app URL, ends with /exec
   googleClientId: ''  // OAuth Web Client ID, ends with .apps.googleusercontent.com
 };

@@ -185,7 +185,13 @@ function cacheElements() {
     'complete-modal', 'complete-form', 'complete-error', 'complete-product', 'complete-quantity',
     'complete-quantity-error', 'complete-total', 'complete-total-error', 'complete-save-btn',
     'overview-refresh-btn', 'overview-period', 'overview-state', 'overview-body', 'overview-stats',
-    'best-sellers', 'best-sellers-hint'
+    'best-sellers', 'best-sellers-hint',
+    // Messages panel (Step 8.6)
+    'message-refresh-btn', 'message-filter', 'message-count', 'message-feedback', 'message-state',
+    'message-list', 'message-modal', 'message-error', 'message-from', 'message-email-row', 'message-email',
+    'message-phone-row', 'message-phone', 'message-date', 'message-body', 'message-reply-email',
+    'message-reply-whatsapp', 'message-no-reply', 'message-read-btn', 'message-delete-btn',
+    'message-delete-modal', 'message-delete-error', 'message-delete-name', 'message-delete-confirm-btn'
   ].forEach((id) => {
     els[id.replace(/-([a-z])/g, (m, ch) => ch.toUpperCase())] = document.getElementById(id);
   });
@@ -345,6 +351,7 @@ function endSession(code, serverMessage, email) {
   resetProductsPanel();
   resetOrdersPanel();
   resetOverviewPanel();
+  resetMessagesPanel();
   showSignInScreen();
   if (code === 'FORBIDDEN') {
     showMessage('denied', 'Access denied',
@@ -466,6 +473,7 @@ function activateTab(name, focusTab) {
   if (name === 'products') ensureProductsLoaded();
   else if (name === 'orders') ensureOrdersLoaded();
   else if (name === 'overview') ensureOverviewLoaded();
+  else if (name === 'messages') ensureMessagesLoaded();
 }
 
 function handleTabClick(event) {
@@ -2060,6 +2068,474 @@ function initOverview() {
   });
 }
 
+// --- Messages panel (Step 8.6) ------------------------------------------------------
+// Sent by strangers from the Contact page (submitMessage). Every value is shown
+// with textContent only, and only goes into a link through encodeURIComponent
+// after a strict check.
+
+const MESSAGE_EMAIL_PATTERN = /^[A-Za-z0-9._+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,63}$/;
+const MESSAGE_PREVIEW_LENGTH = 160;
+
+const messageState = {
+  list: [],               // newest first; the open dialog shares these objects
+  total: 0,               // all messages matching the filter (the list may be shorter)
+  unread: 0,              // all unread messages
+  loaded: false,
+  loading: false,
+  loadCounter: 0,         // ignores answers to an older list request
+  unreadOnly: false,
+  pending: new Set(),     // ids with a read/unread change on the way
+  current: null,          // message open in the reading dialog
+  deleting: null,         // message in the delete confirmation
+  deleteBusy: false,
+  deleteAfterClose: false, // Delete tapped in the reading dialog: confirm once it has closed
+  lastTrigger: null,
+  lastMessage: null
+};
+
+function normalizeAdminMessage(value) {
+  const m = value && typeof value === 'object' ? value : {};
+  const text = (v) => (typeof v === 'string' ? v : (typeof v === 'number' ? String(v) : ''));
+  return {
+    id: text(m.id),
+    createdAt: text(m.createdAt),
+    name: text(m.name),
+    email: text(m.email),
+    phone: text(m.phone),
+    message: text(m.message),
+    read: m.read === true
+  };
+}
+
+function messageSender(message) {
+  return message.name || '(no name)';
+}
+
+function messageTime(message) {
+  const time = Date.parse(message.createdAt);
+  return Number.isNaN(time) ? -Infinity : time;
+}
+
+// --- Loading the list ---
+
+async function loadMessages() {
+  const attempt = ++messageState.loadCounter;
+  messageState.loading = true;
+  messageState.pending.clear();
+  els.messageList.replaceChildren();
+  els.messageCount.textContent = '';
+  renderMessageState('loading');
+  try {
+    const data = await api('listMessages', { unreadOnly: messageState.unreadOnly });
+    if (attempt !== messageState.loadCounter) return;
+    const list = data && Array.isArray(data.messages) ? data.messages : [];
+    messageState.list = list.filter((m) => m && typeof m === 'object').map(normalizeAdminMessage);
+    const total = data ? Number(data.total) : NaN;
+    const unread = data ? Number(data.unread) : NaN;
+    messageState.total = Number.isInteger(total) && total >= messageState.list.length ? total : messageState.list.length;
+    messageState.unread = Number.isInteger(unread) && unread >= 0
+      ? unread : messageState.list.filter((m) => !m.read).length;
+    messageState.loaded = true;
+    renderMessages();
+  } catch (error) {
+    if (attempt !== messageState.loadCounter || isSessionError(error)) return;
+    renderMessageState('error', error.message);
+  } finally {
+    if (attempt === messageState.loadCounter) messageState.loading = false;
+  }
+}
+
+function ensureMessagesLoaded() {
+  if (!messageState.loaded && !messageState.loading) loadMessages();
+}
+
+function resetMessagesPanel() {
+  messageState.loadCounter++;
+  messageState.list = [];
+  messageState.total = 0;
+  messageState.unread = 0;
+  messageState.loaded = false;
+  messageState.loading = false;
+  messageState.pending.clear();
+  messageState.current = null;
+  messageState.deleting = null;
+  messageState.deleteAfterClose = false;
+  messageState.lastTrigger = null;
+  messageState.lastMessage = null;
+  [els.messageModal, els.messageDeleteModal].forEach((element) => {
+    const modal = window.bootstrap && window.bootstrap.Modal ? window.bootstrap.Modal.getInstance(element) : null;
+    if (modal) modal.hide();
+  });
+  els.messageBody.textContent = '';
+  els.messageList.replaceChildren();
+  els.messageState.replaceChildren();
+  els.messageCount.textContent = '';
+  hideFeedback(els.messageFeedback);
+}
+
+// --- Rendering the list ---
+
+// type: loading | error | empty | '' (nothing)
+function renderMessageState(type, message) {
+  const box = els.messageState;
+  box.replaceChildren();
+  if (!type) return;
+  if (type === 'loading') {
+    box.append(buildLoadingStatus('Loading messages...'));
+  } else if (type === 'error') {
+    box.append(buildLoadError('Could not load your messages', message, loadMessages));
+  } else if (messageState.unreadOnly) {
+    box.append(buildPlaceholder('bi bi-envelope-open', 'No unread messages',
+      'You are all caught up.', 'Show all messages', () => setMessageFilter(false)));
+  } else {
+    box.append(buildPlaceholder('bi bi-envelope', 'No messages yet',
+      'Messages sent from the Contact page appear here.'));
+  }
+}
+
+function renderMessages() {
+  const shown = messageState.list.length;
+  if (shown === 0) {
+    els.messageCount.textContent = '';
+    els.messageList.replaceChildren();
+    renderMessageState('empty');
+    return;
+  }
+  const { total, unread } = messageState;
+  if (messageState.unreadOnly) {
+    els.messageCount.textContent = total > shown
+      ? `Showing the newest ${shown} of ${plural(total, 'unread message')}`
+      : `${plural(total, 'unread message')}, newest first`;
+  } else {
+    els.messageCount.textContent = total > shown
+      ? `Showing the newest ${shown} of ${plural(total, 'message')} (${priceFormatter.format(unread)} unread)`
+      : `${plural(total, 'message')}, ${priceFormatter.format(unread)} unread, newest first`;
+  }
+  renderMessageState('');
+  const ul = document.createElement('ul');
+  ul.className = 'message-list';
+  messageState.list.forEach((message, index) => ul.append(buildMessageItem(message, index)));
+  els.messageList.replaceChildren(ul);
+}
+
+// Buttons carry the message's position in messageState.list (ids may be blank
+// for rows typed into the Sheet by hand). The list is redrawn on every change.
+function buildMessageItem(message, index) {
+  const key = String(index);
+  const sender = messageSender(message);
+  const li = document.createElement('li');
+  li.className = `msg-item${message.read ? '' : ' is-unread'}`;
+
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'msg-open';
+  open.dataset.action = 'open';
+  open.dataset.key = key;
+
+  const dot = document.createElement('span');
+  dot.className = 'msg-dot';
+  dot.setAttribute('aria-hidden', 'true');
+
+  const head = document.createElement('span');
+  head.className = 'msg-head';
+  if (!message.read) {
+    const status = document.createElement('span');
+    status.className = 'visually-hidden';
+    status.textContent = 'Unread: ';
+    head.append(status);
+  }
+  const name = document.createElement('span');
+  name.className = 'msg-name';
+  name.textContent = sender;
+  const date = document.createElement('span');
+  date.className = 'msg-date';
+  date.textContent = formatDateTime(message.createdAt);
+  head.append(name, date);
+
+  const contact = document.createElement('span');
+  contact.className = 'msg-contact';
+  contact.textContent = [message.email, message.phone].filter(Boolean).join(' · ') || 'No email or phone';
+
+  const preview = document.createElement('span');
+  preview.className = 'msg-preview';
+  const text = message.message.replace(/\s+/g, ' ').trim();
+  preview.textContent = text.length > MESSAGE_PREVIEW_LENGTH ? `${text.slice(0, MESSAGE_PREVIEW_LENGTH)}...` : (text || '(empty message)');
+
+  open.append(dot, head, contact, preview);
+  li.append(open, buildRowButton('delete', key, 'bi bi-trash3', 'Delete',
+    `Delete the message from ${sender}`, message.id !== ''));
+  return li;
+}
+
+function setMessageFilter(unreadOnly) {
+  messageState.unreadOnly = Boolean(unreadOnly);
+  els.messageFilter.querySelectorAll('[data-filter]').forEach((button) => {
+    button.setAttribute('aria-pressed', String((button.dataset.filter === 'unread') === messageState.unreadOnly));
+  });
+  hideFeedback(els.messageFeedback);
+  loadMessages();
+}
+
+// Records a read/unread change locally: list, counts, the Overview card.
+// With the Unread filter on, a read message leaves the list and an unread one comes back.
+function recordReadChange(message, read) {
+  if (message.read === read) return;
+  message.read = read;
+  messageState.unread = Math.max(0, messageState.unread + (read ? -1 : 1));
+  const index = messageState.list.indexOf(message);
+  if (messageState.unreadOnly && read && index !== -1) {
+    messageState.list.splice(index, 1);
+    messageState.total = Math.max(messageState.list.length, messageState.total - 1);
+  } else if (messageState.unreadOnly && !read && index === -1) {
+    messageState.list.push(message);
+    messageState.list.sort((a, b) => messageTime(b) - messageTime(a)); // stable: equal times keep their order
+    messageState.total += 1;
+  }
+  markOverviewStale();
+  renderMessages();
+}
+
+// --- Quick replies (all values are untrusted) ---
+
+function buildMailtoHref(message) {
+  const email = message.email.trim();
+  if (!MESSAGE_EMAIL_PATTERN.test(email)) return '';
+  const business = getAdminConfig().businessName || 'our shop';
+  const subject = encodeURIComponent(`Re: your message to ${business}`);
+  const body = encodeURIComponent(`Hello ${messageSender(message)},\n\n`);
+  return `mailto:${email}?subject=${subject}&body=${body}`;
+}
+
+// Phone as typed -> wa.me digits: "0803 123 4567" -> 2348031234567,
+// "+44 7700 900123" -> 447700900123. '' if it does not look like a phone number.
+function toWhatsappNumber(phone) {
+  const text = String(phone || '').trim();
+  if (!/^\+?[0-9][0-9 ().-]*$/.test(text)) return '';
+  let digits = text.replace(/\D/g, '');
+  if (!text.startsWith('+')) {
+    if (digits.startsWith('00')) digits = digits.slice(2);                          // 00 44 ... international
+    else if (digits.startsWith('0')) digits = `234${digits.slice(1)}`;              // Nigerian 0803...
+    else if (digits.length === 10 && /^[789]/.test(digits)) digits = `234${digits}`; // 803... without the 0
+  }
+  return /^[1-9]\d{7,14}$/.test(digits) ? digits : '';
+}
+
+function buildWhatsappHref(message) {
+  const number = toWhatsappNumber(message.phone);
+  if (!number) return '';
+  const business = getAdminConfig().businessName || 'our shop';
+  const text = `Hello ${messageSender(message)}, thank you for your message to ${business}.`;
+  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+}
+
+// --- Reading dialog ---
+
+function showMessageError(text) {
+  els.messageError.textContent = text || '';
+  els.messageError.hidden = !text;
+}
+
+function fillMessageModal(message) {
+  els.messageFrom.textContent = messageSender(message);
+  els.messageEmail.textContent = message.email;
+  els.messageEmailRow.hidden = !message.email;
+  els.messagePhone.textContent = message.phone;
+  els.messagePhoneRow.hidden = !message.phone;
+  els.messageDate.textContent = formatDateTime(message.createdAt);
+  els.messageBody.textContent = message.message || '(empty message)'; // never innerHTML
+
+  const mailto = buildMailtoHref(message);
+  const whatsapp = buildWhatsappHref(message);
+  els.messageReplyEmail.href = mailto || '#';
+  els.messageReplyEmail.hidden = !mailto;
+  els.messageReplyWhatsapp.href = whatsapp || '#';
+  els.messageReplyWhatsapp.hidden = !whatsapp;
+  els.messageNoReply.hidden = Boolean(mailto || whatsapp);
+  els.messageDeleteBtn.disabled = !message.id;
+  showMessageError('');
+  syncMessageModal();
+}
+
+// Read / unread button follows the open message.
+function syncMessageModal() {
+  const message = messageState.current;
+  if (!message) return;
+  const busy = messageState.pending.has(message.id);
+  setButtonBusy(els.messageReadBtn, busy, message.read ? 'Mark unread' : 'Mark read');
+  els.messageReadBtn.disabled = busy || !message.id;
+}
+
+function openMessage(message, trigger) {
+  const modal = getModal(els.messageModal);
+  if (!modal) {
+    showFeedback(els.messageFeedback, 'error', 'Part of this page did not load. Please reload the page.');
+    return;
+  }
+  messageState.current = message;
+  messageState.lastTrigger = trigger || null;
+  messageState.lastMessage = message;
+  messageState.deleteAfterClose = false;
+  fillMessageModal(message);
+  modal.show();
+  if (!message.read) changeMessageRead(message, true); // opening marks it read
+}
+
+// Optimistic: the list changes at once and is put back if the server says no.
+// Resolves true once the server has saved it.
+async function changeMessageRead(message, read) {
+  if (!message.id || messageState.pending.has(message.id) || message.read === read) return false;
+  const previous = message.read;
+  const counter = messageState.loadCounter;
+  messageState.pending.add(message.id);
+  recordReadChange(message, read);
+  syncMessageModal();
+  try {
+    await api('setMessageRead', { id: message.id, read });
+    return counter === messageState.loadCounter;
+  } catch (error) {
+    if (counter !== messageState.loadCounter || isSessionError(error)) return false;
+    recordReadChange(message, previous);
+    const text = `Could not mark the message from "${messageSender(message)}" as ${read ? 'read' : 'unread'}. ${error.message}`;
+    if (messageState.current === message && isModalOpen(els.messageModal)) showMessageError(text);
+    else showFeedback(els.messageFeedback, 'error', text);
+    return false;
+  } finally {
+    if (counter === messageState.loadCounter) {
+      messageState.pending.delete(message.id);
+      syncMessageModal();
+    }
+  }
+}
+
+async function toggleReadFromModal() {
+  const message = messageState.current;
+  if (!message) return;
+  const read = !message.read;
+  showMessageError('');
+  const saved = await changeMessageRead(message, read);
+  if (saved && !read && messageState.current === message) {
+    getModal(els.messageModal).hide();
+    showFeedback(els.messageFeedback, 'success', `Marked the message from "${messageSender(message)}" as unread.`);
+  }
+}
+
+// Bootstrap cannot stack dialogs: close the reading dialog, then confirm.
+function deleteFromModal() {
+  if (!messageState.current || !messageState.current.id) return;
+  messageState.deleteAfterClose = true;
+  getModal(els.messageModal).hide();
+}
+
+function handleMessageModalHidden() {
+  const message = messageState.current;
+  messageState.current = null;
+  els.messageBody.textContent = '';
+  if (messageState.deleteAfterClose && message && currentScreen === 'dashboard') {
+    messageState.deleteAfterClose = false;
+    openMessageDelete(message, messageState.lastTrigger);
+    return;
+  }
+  restoreFocusAfterMessage();
+}
+
+// --- Delete with confirmation ---
+
+function openMessageDelete(message, trigger) {
+  const modal = getModal(els.messageDeleteModal);
+  if (!modal) {
+    showFeedback(els.messageFeedback, 'error', 'Part of this page did not load. Please reload the page.');
+    return;
+  }
+  messageState.deleting = message;
+  messageState.lastTrigger = trigger || null;
+  messageState.lastMessage = message;
+  els.messageDeleteName.textContent = messageSender(message);
+  els.messageDeleteError.hidden = true;
+  els.messageDeleteError.textContent = '';
+  setButtonBusy(els.messageDeleteConfirmBtn, false, 'Delete');
+  modal.show();
+}
+
+async function confirmMessageDelete() {
+  const message = messageState.deleting;
+  if (messageState.deleteBusy || !message) return;
+  const counter = messageState.loadCounter;
+  messageState.deleteBusy = true;
+  setButtonBusy(els.messageDeleteConfirmBtn, true, 'Deleting...');
+  els.messageDeleteError.hidden = true;
+  try {
+    await api('deleteMessage', { id: message.id });
+    if (counter !== messageState.loadCounter) return;
+    const index = messageState.list.indexOf(message);
+    if (index !== -1) messageState.list.splice(index, 1);
+    messageState.total = Math.max(messageState.list.length, messageState.total - 1);
+    if (!message.read) messageState.unread = Math.max(0, messageState.unread - 1);
+    messageState.deleting = null;
+    messageState.lastTrigger = null; // its row is gone
+    markOverviewStale();
+    getModal(els.messageDeleteModal).hide();
+    renderMessages();
+    showFeedback(els.messageFeedback, 'success', `Deleted the message from "${messageSender(message)}".`);
+  } catch (error) {
+    if (counter !== messageState.loadCounter || isSessionError(error)) return;
+    els.messageDeleteError.textContent = error.message;
+    els.messageDeleteError.hidden = false;
+  } finally {
+    messageState.deleteBusy = false;
+    setButtonBusy(els.messageDeleteConfirmBtn, false, 'Delete');
+  }
+}
+
+// Back to the button that opened the dialog, that message's row, or the panel.
+function restoreFocusAfterMessage() {
+  if (currentScreen !== 'dashboard') return;
+  const trigger = messageState.lastTrigger;
+  const index = messageState.list.indexOf(messageState.lastMessage);
+  messageState.lastTrigger = null;
+  messageState.lastMessage = null;
+  if (trigger && trigger.isConnected && !trigger.disabled) {
+    trigger.focus();
+    return;
+  }
+  const row = index === -1 ? null
+    : els.messageList.querySelector(`button[data-action="open"][data-key="${index}"]`);
+  if (row) row.focus();
+  else document.getElementById('panel-messages').focus();
+}
+
+function handleMessageListClick(event) {
+  const button = event.target.closest('button[data-action]');
+  if (!button || !els.messageList.contains(button)) return;
+  const message = messageState.list[Number(button.dataset.key)];
+  if (!message) return;
+  if (button.dataset.action === 'open') openMessage(message, button);
+  else if (button.dataset.action === 'delete') openMessageDelete(message, button);
+}
+
+function initMessages() {
+  els.messageRefreshBtn.addEventListener('click', () => {
+    hideFeedback(els.messageFeedback);
+    loadMessages();
+  });
+  els.messageFilter.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-filter]');
+    if (button && els.messageFilter.contains(button)) setMessageFilter(button.dataset.filter === 'unread');
+  });
+  els.messageList.addEventListener('click', handleMessageListClick);
+  els.messageReadBtn.addEventListener('click', toggleReadFromModal);
+  els.messageDeleteBtn.addEventListener('click', deleteFromModal);
+  els.messageModal.addEventListener('hidden.bs.modal', handleMessageModalHidden);
+  els.messageDeleteConfirmBtn.addEventListener('click', confirmMessageDelete);
+  els.messageDeleteModal.addEventListener('shown.bs.modal', () => {
+    const cancel = els.messageDeleteModal.querySelector('[data-bs-dismiss="modal"].btn-brand');
+    if (cancel) cancel.focus();
+  });
+  els.messageDeleteModal.addEventListener('hidden.bs.modal', () => {
+    messageState.deleting = null;
+    restoreFocusAfterMessage();
+  });
+}
+
 // --- Start ----------------------------------------------------------------------
 
 function initAdmin() {
@@ -2079,6 +2555,7 @@ function initAdmin() {
   initProducts();
   initOrders();
   initOverview();
+  initMessages();
 
   const stored = getToken();
   if (stored && !isKnownExpired(stored)) {

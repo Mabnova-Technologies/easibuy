@@ -12,7 +12,7 @@ Mostly Nigerian shoppers on phones (Android, mobile data). Pages must be light a
 ## Pages
 1. `index.html`: hero, category cards, featured/all products grid with filter and search, short "why us" strip, call-to-action.
 2. `about.html`: story, values, photo.
-3. `contact.html`: contact details, WhatsApp/phone/email buttons, Formspree form.
+3. `contact.html`: contact details, WhatsApp/phone/email buttons, contact form (saved to the Google Sheet with an email alert, via Apps Script).
 
 ## Core features
 - Product grid rendered from `data/products.json` (name, category, price in ₦, description, image, availability).
